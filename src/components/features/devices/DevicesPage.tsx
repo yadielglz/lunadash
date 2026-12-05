@@ -241,7 +241,7 @@ export function DevicesPage() {
       ? [historyEntry, auditDraft.notes].filter(Boolean).join(' • ')
       : auditDraft.notes
 
-    await save({
+    const saved = await save({
       ...auditDraft,
       activationStatus: auditAction === 'offload'
         ? 'Offloaded'
@@ -249,6 +249,7 @@ export function DevicesPage() {
       notes: nextNotes,
       checkedBy: auditor,
     }, true)
+    if (saved) setMobileDetailOpen(false)
   }
 
   const storeLabel = `${companyName || 'Luna Store'}${storeNumber ? ` #${storeNumber}` : ''}`
@@ -357,7 +358,7 @@ export function DevicesPage() {
 
       {/* Notifications */}
       {message && (
-        <div className="mx-4 sm:mx-6 mt-4 flex items-center gap-2.5 rounded-xl border border-[var(--status-good-border)] bg-[var(--status-good-bg)] px-4 py-3 text-sm font-medium text-[var(--status-good-text)] animate-fade-in">
+        <div role="status" className="mx-4 sm:mx-6 mt-4 flex items-center gap-2.5 rounded-xl border border-[var(--status-good-border)] bg-[var(--status-good-bg)] px-4 py-3 text-sm font-medium text-[var(--status-good-text)] animate-fade-in">
           <CheckCircle2 size={17} className="shrink-0" />
           <span>{message}</span>
         </div>
@@ -551,10 +552,10 @@ export function DevicesPage() {
               <button
                 type="button"
                 onClick={() => setMobileDetailOpen(false)}
-                className="mobile-detail-back -mx-1 hidden min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                className="sticky top-0 z-10 -mx-1 flex min-h-11 items-center gap-2 rounded-xl bg-[var(--surface)] px-3 text-sm font-semibold lg:hidden text-[var(--text-secondary)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
               >
                 <ArrowLeft size={17} />
-                Back to device roster
+                Back to device list
               </button>
 
               {/* Header Profile */}
