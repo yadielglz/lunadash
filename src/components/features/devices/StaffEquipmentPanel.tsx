@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
-import { getManagerToken } from '../../../lib/managerSession'
-import { useUiStore } from '../../../store/uiStore'
 import { supabase } from '../../../lib/supabase'
 import { useScheduleStore } from '../../../store/scheduleStore'
 import { Button } from '../../ui/Button'
@@ -21,9 +19,17 @@ function normalizeMobi(value: string) {
   return trimmed.replace(/^([0-9]{3})([0-9]{3})([0-9]{3})$/, '$1-$2-$3')
 }
 
+function formatEquipmentError(failure: { code?: string; message?: string }) {
+  if (failure.code === '42P01' || failure.code === 'PGRST205' || failure.code === '42501') {
+    return 'Staff Equipment is awaiting database setup.'
+  }
+  if (failure.code === '23505') {
+    return 'A device with that serial number is already in this store’s inventory.'
+  }
+  return failure.message || 'Could not reach the inventory. Try again.'
+}
+
 export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
-  const accessId = useUiStore((state) => state.accessId)
-  const token = getManagerToken(accessId)
   const [entries, setEntries] = useState<EquipmentDraft[] | null>(null)
   const [draft, setDraft] = useState<EquipmentDraft | null>(null)
   const [busy, setBusy] = useState(false)
@@ -31,36 +37,90 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
   const employees = useScheduleStore((state) => state.employees)
   const rosterId = useId()
 
+  const loadEntries = useCallback(async (signal?: AbortSignal) => {
+    const query = supabase
+      .from('staff_equipment')
+      .select('id, employee_name, remo_serial, mobi_serial, revision')
+      .eq('store_id', storeId)
+      .order('employee_name', { ascending: true, nullsFirst: false })
+      .order('id', { ascending: true })
+    return signal ? query.abortSignal(signal) : query
+  }, [storeId])
+
   const request = useCallback(async (entry?: EquipmentDraft, signal?: AbortSignal) => {
-    if (!token) return
     setBusy(true)
     setError('')
     try {
-      const query = supabase.rpc('manage_staff_equipment_session', {
-        p_store_id: storeId,
-        p_token: token,
-        ...(entry ? { p_entry: entry } : {}),
-      })
-      const { data, error: failure } = await (signal ? query.abortSignal(signal) : query)
+      if (entry) {
+        if (entry.revision === null) {
+          const { error: insertError } = await supabase
+            .from('staff_equipment')
+            .insert({
+              id: entry.id,
+              store_id: storeId,
+              employee_name: entry.employee_name,
+              remo_serial: entry.remo_serial,
+              mobi_serial: entry.mobi_serial,
+            })
+          if (insertError) {
+            if (insertError.code === '23505' && insertError.message?.includes('staff_equipment_pkey')) {
+              const { data: existing } = await supabase
+                .from('staff_equipment')
+                .select('employee_name, remo_serial, mobi_serial')
+                .eq('id', entry.id)
+                .eq('store_id', storeId)
+                .maybeSingle()
+              const matchesExisting = existing
+                && existing.employee_name === entry.employee_name
+                && existing.remo_serial === entry.remo_serial
+                && existing.mobi_serial === entry.mobi_serial
+              if (!matchesExisting) {
+                setError('This entry already exists. Refresh the inventory before trying again.')
+                return
+              }
+            } else {
+              setError(formatEquipmentError(insertError))
+              return
+            }
+          }
+        } else {
+          const { data: updated, error: updateError } = await supabase
+            .from('staff_equipment')
+            .update({
+              employee_name: entry.employee_name,
+              remo_serial: entry.remo_serial,
+              mobi_serial: entry.mobi_serial,
+              revision: entry.revision + 1,
+            })
+            .eq('id', entry.id)
+            .eq('store_id', storeId)
+            .eq('revision', entry.revision)
+            .select('id')
+          if (updateError) {
+            setError(formatEquipmentError(updateError))
+            return
+          }
+          if (!updated || updated.length === 0) {
+            setError('This entry changed. Refresh the inventory before editing it again.')
+            return
+          }
+        }
+      }
+
+      const { data, error: failure } = await loadEntries(signal)
       if (signal?.aborted) return
       if (failure) {
-        if (failure.code === '42501') {
-          setEntries(null)
-          setDraft(null)
-        }
-        setError(failure.code === 'PGRST202' || failure.code === '42883'
-          ? 'Staff Equipment is awaiting database setup.'
-          : failure.message)
+        setError(formatEquipmentError(failure))
         return
       }
-      setEntries(data as EquipmentDraft[])
+      setEntries((data ?? []) as EquipmentDraft[])
       setDraft(null)
     } catch {
       if (!signal?.aborted) setError('Could not reach the inventory. Try again.')
     } finally {
       if (!signal?.aborted) setBusy(false)
     }
-  }, [storeId, token])
+  }, [loadEntries, storeId])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -93,9 +153,7 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
 
   return (
     <section aria-label="Staff Equipment" className="flex flex-col gap-4 p-4 md:p-6">
-      {!token ? (
-        <p className="text-sm text-[var(--text-secondary)]">Sign out of LunaDash and sign back in with your manager PIN to open Staff Equipment.</p>
-      ) : entries === null ? (
+      {entries === null ? (
         <div className="flex items-center gap-2">
           {busy && <p role="status" className="text-sm text-[var(--text-secondary)]">Loading inventory…</p>}
           {!busy && <Button onClick={() => void request()}>Retry</Button>}

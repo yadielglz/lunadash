@@ -10,7 +10,6 @@ import {
   type StoreAccessCode,
   type StoreSummary,
 } from '../lib/supabase'
-import { setManagerSession, signInManager } from '../lib/managerSession'
 import { hashPin } from '../store/lockStore'
 import { AccessMode, accessRoleLabel, useUiStore } from '../store/uiStore'
 import { normalizeAccessCode, normalizeStoreId } from '../lib/storeIds'
@@ -27,7 +26,6 @@ const LOGIN_CONTROL_CLASS = 'text-[16px] sm:text-sm'
 type PendingAccess = {
   access: StoreAccessCode
   stores: StoreSummary[]
-  sessionToken?: string
 }
 
 function isValidLoginCode(value: string) {
@@ -66,9 +64,6 @@ export function StoreLaunchScreen() {
   const [dealerPlaceholder] = useState(() => DEALER_PLACEHOLDERS[Math.floor(Math.random() * DEALER_PLACEHOLDERS.length)])
   const [dealerCode, setDealerCode] = useState('')
   const [pin, setPin] = useState('')
-  const [setupOpen, setSetupOpen] = useState(false)
-  const [setupCode, setSetupCode] = useState('')
-  const [confirmPin, setConfirmPin] = useState('')
   const [mode, setMode] = useState<'manager' | 'display'>('manager')
   const [pendingAccess, setPendingAccess] = useState<PendingAccess | null>(null)
   const [kioskEnrollment, setKioskEnrollment] = useState<KioskEnrollment | null>(null)
@@ -181,12 +176,8 @@ export function StoreLaunchScreen() {
       setError('Use the store ID or admin login.')
       return
     }
-    if (code !== KIOSK_LOGIN_CODE && !/^(\d{4}|\d{6})$/.test(cleanPin)) {
-      setError('Enter your four- or six-digit PIN.')
-      return
-    }
-    if (setupOpen && (!/^[0-9a-f]{32}$/.test(setupCode.trim().toLowerCase()) || !/^\d{6}$/.test(cleanPin) || cleanPin !== confirmPin)) {
-      setError('Enter your setup code and confirm your new six-digit PIN.')
+    if (code !== KIOSK_LOGIN_CODE && !/^\d{4}$/.test(cleanPin)) {
+      setError('PIN must be 4 digits.')
       return
     }
 
@@ -200,21 +191,7 @@ export function StoreLaunchScreen() {
         return
       }
 
-      const manager = await signInManager(code, cleanPin, setupOpen ? setupCode.trim().toLowerCase() : undefined)
-      if (manager.status === 'setup_required') {
-        setSetupOpen(true)
-        setPin('')
-        return
-      }
-      if (manager.status === 'limited') {
-        setError('Too many manager PIN attempts. Try again later.')
-        return
-      }
-      const authenticatedManager = manager.status === 'authenticated' ? manager : null
-      const access = authenticatedManager?.access
-        ?? (manager.status === 'legacy' && !setupOpen && cleanPin.length === 4
-          ? await dbAuthenticateAccess(code, await hashPin(cleanPin))
-          : null)
+      const access = await dbAuthenticateAccess(code, await hashPin(cleanPin))
       if (!access) {
         setError('Login or PIN was not recognized.')
         return
@@ -237,7 +214,7 @@ export function StoreLaunchScreen() {
         const storesWithAccessStore = accessStoreId && accessStoreId !== 'main' && !availableStores.some((store) => normalizeStoreId(store.store_id) === accessStoreId)
           ? [fallbackStore, ...availableStores]
           : availableStores
-        setPendingAccess({ access, stores: storesWithAccessStore, sessionToken: authenticatedManager?.session_token })
+        setPendingAccess({ access, stores: storesWithAccessStore })
         setSelectedStoreId(accessStoreId === 'main' ? storesWithAccessStore[0]?.store_id ?? '' : accessStoreId)
         return
       }
@@ -263,7 +240,6 @@ export function StoreLaunchScreen() {
       ))
       setPendingAccess({
         access,
-        sessionToken: authenticatedManager?.session_token,
         stores: assignedStores.length > 0
           ? assignedStores
           : [{ store_id: accessStoreId, company_name: access.label || accessStoreId, store_number: '', slide_interval: 8 }],
@@ -326,7 +302,7 @@ export function StoreLaunchScreen() {
                   ? 'Admin approval is required before this screen opens.'
                   : pendingAccess
                     ? heroSubtitle || 'Choose workspace'
-                    : 'Use your assigned login and PIN.'}
+                    : 'Use your assigned login and 4-digit PIN.'}
               </p>
             </div>
 
@@ -431,7 +407,6 @@ export function StoreLaunchScreen() {
                           : pendingAccess.access.role === 'display'
                             ? 'display'
                             : mode
-                        if (pendingAccess.sessionToken) setManagerSession(pendingAccess.access.id, pendingAccess.sessionToken)
                         completeLogin(pendingAccess.access, accessMode, selectedStoreId)
                       }}
                     >
@@ -459,42 +434,23 @@ export function StoreLaunchScreen() {
                     placeholder={dealerPlaceholder}
                   />
                   {!isKioskLogin && (
-                    <>
-                      {setupOpen && (
-                        <Input label="One-time setup code" aria-label="One-time setup code" type="password"
-                          autoComplete="off" value={setupCode} onChange={(event) => setSetupCode(event.target.value)} />
-                      )}
-                      <Input
-                        label={setupOpen ? 'New six-digit PIN' : 'PIN'}
-                        aria-label={setupOpen ? 'New six-digit PIN' : 'PIN'}
-                        type="password"
-                        autoComplete={setupOpen ? 'new-password' : 'current-password'}
-                        className={LOGIN_CONTROL_CLASS}
-                        enterKeyHint="go"
-                        inputMode="numeric"
-                        maxLength={6}
-                        pattern="[0-9]*"
-                        value={pin}
-                        onChange={(e) => {
-                          setPin(e.target.value.replace(/\D/g, '').slice(0, 6))
-                          setError('')
-                        }}
-                        onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' && !setupOpen) void login() }}
-                      />
-                      {setupOpen && (
-                        <Input label="Confirm new PIN" aria-label="Confirm new PIN" type="password" maxLength={6}
-                          inputMode="numeric" autoComplete="new-password" value={confirmPin}
-                          onChange={(event) => setConfirmPin(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                          onKeyDown={(event) => { if (event.key === 'Enter') void login() }} />
-                      )}
-                      <Button size="sm" variant="ghost" onClick={() => {
-                        setSetupOpen(!setupOpen)
-                        setPin('')
-                        setConfirmPin('')
-                        setSetupCode('')
+                    <Input
+                      label="PIN"
+                      type="password"
+                      autoComplete="current-password"
+                      className={LOGIN_CONTROL_CLASS}
+                      enterKeyHint="go"
+                      inputMode="numeric"
+                      maxLength={4}
+                      pattern="[0-9]*"
+                      value={pin}
+                      onChange={(e) => {
+                        setPin(e.target.value.replace(/\D/g, '').slice(0, 4))
                         setError('')
-                      }}>{setupOpen ? 'Back to PIN sign-in' : 'Set up or reset manager PIN'}</Button>
-                    </>
+                      }}
+                      onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter') login() }}
+                      placeholder="4-digit PIN"
+                    />
                   )}
 
                   {error && <LoginNotice tone="error">{error}</LoginNotice>}
@@ -505,9 +461,9 @@ export function StoreLaunchScreen() {
                     icon={<ShieldCheck size={14} />}
                     loading={isLoading}
                     onClick={login}
-                    disabled={!isValidLoginCode(dealerCode) || (!isKioskLogin && (setupOpen ? pin.length !== 6 || !setupCode || pin !== confirmPin : pin.length !== 4 && pin.length !== 6))}
+                    disabled={!isValidLoginCode(dealerCode) || (!isKioskLogin && pin.length !== 4)}
                   >
-                    {setupOpen ? 'Set PIN and continue' : 'Continue'}
+                    Continue
                   </Button>
 
                   <div className="grid grid-cols-2 gap-2">

@@ -10,7 +10,6 @@ import { isAnnouncementActive, useDisplayStore } from './store/displayStore'
 import { useTheme } from './hooks/useTheme'
 import { useEodSnapshotScheduler } from './hooks/useEodSnapshotScheduler'
 import { useControllerInput } from './hooks/useControllerInput'
-import { clearManagerSession } from './lib/managerSession'
 import { canAccessTab, defaultTabForRole } from './lib/accessControl'
 import { hashPin, useLockStore } from './store/lockStore'
 import { dbGetKioskEnrollmentByToken, dbTouchKioskEnrollment, dbUpdateKioskEnrollment } from './lib/supabase'
@@ -221,12 +220,6 @@ export default function App() {
       useUiStore.getState().setTab(defaultTabForRole(accessRole, accessMode))
     }
   }, [accessMode, accessRole, activeTab, storeId])
-
-  useEffect(() => useUiStore.subscribe((current, previous) => {
-    if (previous.accessId && previous.accessId !== current.accessId) {
-      clearManagerSession(previous.accessId)
-    }
-  }), [])
 
   // Close the selected-store session after the configured inactivity timeout.
   useEffect(() => {
