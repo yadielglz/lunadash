@@ -1,5 +1,7 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
+import { getManagerToken } from '../../../lib/managerSession'
+import { useUiStore } from '../../../store/uiStore'
 import { supabase } from '../../../lib/supabase'
 import { useScheduleStore } from '../../../store/scheduleStore'
 import { Button } from '../../ui/Button'
@@ -20,7 +22,8 @@ function normalizeMobi(value: string) {
 }
 
 export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
-  const [key, setKey] = useState('')
+  const accessId = useUiStore((state) => state.accessId)
+  const token = getManagerToken(accessId)
   const [entries, setEntries] = useState<EquipmentDraft[] | null>(null)
   const [draft, setDraft] = useState<EquipmentDraft | null>(null)
   const [busy, setBusy] = useState(false)
@@ -28,20 +31,22 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
   const employees = useScheduleStore((state) => state.employees)
   const rosterId = useId()
 
-  const request = async (entry?: EquipmentDraft) => {
+  const request = useCallback(async (entry?: EquipmentDraft, signal?: AbortSignal) => {
+    if (!token) return
     setBusy(true)
     setError('')
     try {
-      const { data, error: failure } = await supabase.rpc('manage_staff_equipment', {
+      const query = supabase.rpc('manage_staff_equipment_session', {
         p_store_id: storeId,
-        p_key: key.trim().toLowerCase(),
+        p_token: token,
         ...(entry ? { p_entry: entry } : {}),
       })
+      const { data, error: failure } = await (signal ? query.abortSignal(signal) : query)
+      if (signal?.aborted) return
       if (failure) {
         if (failure.code === '42501') {
           setEntries(null)
           setDraft(null)
-          setKey('')
         }
         setError(failure.code === 'PGRST202' || failure.code === '42883'
           ? 'Staff Equipment is awaiting database setup.'
@@ -51,11 +56,17 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
       setEntries(data as EquipmentDraft[])
       setDraft(null)
     } catch {
-      setError('Could not reach the inventory. Try again.')
+      if (!signal?.aborted) setError('Could not reach the inventory. Try again.')
     } finally {
-      setBusy(false)
+      if (!signal?.aborted) setBusy(false)
     }
-  }
+  }, [storeId, token])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void request(undefined, controller.signal)
+    return () => controller.abort()
+  }, [request])
 
   const save = (event: FormEvent) => {
     event.preventDefault()
@@ -82,13 +93,13 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
 
   return (
     <section aria-label="Staff Equipment" className="flex flex-col gap-4 p-4 md:p-6">
-      {entries === null ? (
-        <form className="flex max-w-md flex-col gap-3" onSubmit={(event) => { event.preventDefault(); if (!busy) void request() }}>
-          <Input label="Store inventory key" aria-label="Store inventory key" type="password"
-            autoComplete="off" value={key} required disabled={busy}
-            onChange={(event) => setKey(event.target.value)} />
-          <Button type="submit" variant="primary" loading={busy} className="self-start">Open Inventory</Button>
-        </form>
+      {!token ? (
+        <p className="text-sm text-[var(--text-secondary)]">Sign out of LunaDash and sign back in with your manager PIN to open Staff Equipment.</p>
+      ) : entries === null ? (
+        <div className="flex items-center gap-2">
+          {busy && <p role="status" className="text-sm text-[var(--text-secondary)]">Loading inventory…</p>}
+          {!busy && <Button onClick={() => void request()}>Retry</Button>}
+        </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
