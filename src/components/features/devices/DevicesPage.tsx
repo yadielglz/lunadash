@@ -38,6 +38,7 @@ import {
 import { isScannableImei } from '../../../lib/demoBarcode'
 import { useReportLayoutStore } from '../../../store/reportLayoutStore'
 import { OrientationToggle } from '../../ui/OrientationToggle'
+import { StaffEquipmentPanel } from './StaffEquipmentPanel'
 import { DeviceImeiBarcode } from './DeviceImeiBarcode'
 import { openDemoAuditReport, openDemoBarcodeLabels } from './demoReport'
 
@@ -74,6 +75,7 @@ export function DevicesPage() {
   const { accessId, accessRole, storeId } = useUiStore()
   const { companyName, storeNumber } = useDisplayStore()
   const reportOrientation = useReportLayoutStore((s) => s.orientation)
+  const [showStaffEquipment, setShowStaffEquipment] = useState(false)
   const [devices, setDevices] = useState<DemoDevice[]>([])
   const [selectedDevice, setSelectedDevice] = useState<DemoDevice | null>(null)
   const [search, setSearch] = useState('')
@@ -271,6 +273,21 @@ export function DevicesPage() {
     if (!ok) setError('Allow pop-ups for this site to open the label sheet.')
   }
 
+  if (showStaffEquipment) {
+    return (
+      <div className="tool-suite devices-tool-page flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+        <ModuleHeader
+          icon={<Smartphone size={20} className="text-[var(--accent)]" />}
+          eyebrow="Store Fleet & Inventory"
+          title="Staff Equipment"
+          description="REMO employee tablets and Mobi payment terminals."
+          actions={<Button size="sm" variant="outline" onClick={() => setShowStaffEquipment(false)}>Demo Devices</Button>}
+        />
+        <StaffEquipmentPanel key={storeId} storeId={storeId} />
+      </div>
+    )
+  }
+
   return (
     <div className="tool-suite devices-tool-page flex h-full flex-col bg-[var(--bg)]">
       <ModuleHeader
@@ -297,7 +314,8 @@ export function DevicesPage() {
           </div>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setShowStaffEquipment(true)}>Staff Equipment</Button>
             <Button
               size="sm"
               variant="ghost"
