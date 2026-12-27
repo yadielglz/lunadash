@@ -29,7 +29,7 @@ export const WEEKDAY_OPTIONS: { value: WeekStartDay; label: string }[] = [
 export const useSchedulePreferencesStore = create<SchedulePreferencesState>()(
   persist(
     (set) => ({
-      weekStartsOn: 4,
+      weekStartsOn: 0,
       showShiftNames: true,
       showShiftNotes: true,
       showEmployeeRoles: true,
@@ -42,7 +42,12 @@ export const useSchedulePreferencesStore = create<SchedulePreferencesState>()(
     }),
     {
       name: 'luna-schedule-preferences',
-      version: 1,
+      version: 2,
+      // Company weeks moved from Thursday-Wednesday to Sunday-Saturday.
+      migrate: (saved, version) => {
+        const state = saved as SchedulePreferencesState
+        return version < 2 && state.weekStartsOn === 4 ? { ...state, weekStartsOn: 0 as WeekStartDay } : state
+      },
     }
   )
 )

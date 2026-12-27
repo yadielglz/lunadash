@@ -44,7 +44,7 @@ const ROLE_COPY: Record<AccessRole, Step[]> = {
     {
       title: 'Reusable shift blocks save time.',
       body: 'Build named shifts in Settings, then use them while creating the weekly schedule.',
-      bullets: ['Weeks can follow the company Thursday to Wednesday flow.', 'Print preview creates a cleaner schedule for posting.'],
+      bullets: ['Weeks run Sunday to Saturday, like the company schedule.', 'Print preview creates a cleaner schedule for posting.'],
     },
   ],
   district_manager: [
