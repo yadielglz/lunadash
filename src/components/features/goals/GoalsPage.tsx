@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Activity, BarChart3, CalendarDays, DollarSign, Package, Smartphone, Target, TrendingUp, Users } from 'lucide-react'
-import { Card } from '../../ui/Card'
-import { Badge } from '../../ui/Badge'
+import { BarChart3 } from 'lucide-react'
 import { Select } from '../../ui/Input'
-import { EmptyState, ModuleHeader } from '../../ui/ModulePrimitives'
+import { EmptyState, GoalBar, ModuleHeader, Panel } from '../../ui/ModulePrimitives'
 import { useDisplayStore } from '../../../store/displayStore'
 import { useGoalsStore, type Goal } from '../../../store/goalsStore'
 import { useUiStore } from '../../../store/uiStore'
 import { type PerformanceData, type PerformanceRow } from '../../../lib/performanceSheet'
 import { fetchDashboardPerformanceData } from '../../../lib/dashboardSales'
 import { dealerInfoForRow, getDealerInfo } from '../../../lib/dealers'
+import { paceTextColor } from '../../../lib/pace'
 import { normalizeStoreId } from '../../../lib/storeIds'
 
 const SNAPSHOT_CATEGORY = 'Performance Snapshot'
@@ -31,7 +30,6 @@ type SnapshotMetric = {
   goal: number
   kind: SnapshotKind
   color: string
-  icon: React.ReactNode
 }
 type PastEoDRow = Record<SnapshotMetricKey, number> & {
   date: string
@@ -113,72 +111,63 @@ function formatMetric(value: number, kind: SnapshotKind) {
 
 function metricsFromRow(row: PerformanceRow): SnapshotMetric[] {
   return [
-    { key: 'netRevenue', label: 'Net Revenue', value: row.netRevenue, goal: row.netRevenueGoal, kind: 'money', color: '#16c60c', icon: <DollarSign size={16} /> },
-    { key: 'accessoryRevenue', label: 'Accessories', value: row.accessoryRevenue, goal: row.accessoryGoal, kind: 'money', color: '#00b7c3', icon: <Package size={16} /> },
-    { key: 'totalPp', label: 'Total PP', value: row.totalPp, goal: row.dortGoal, kind: 'number', color: '#7c5ff5', icon: <Target size={16} /> },
-    { key: 'traffic', label: 'Traffic', value: row.traffic, goal: 0, kind: 'number', color: '#f7b731', icon: <Users size={16} /> },
-    { key: 'vl', label: 'Voice Lines', value: row.vl, goal: row.dortGoal * 0.5, kind: 'number', color: '#0f7ad8', icon: <Smartphone size={16} /> },
-    { key: 'bts', label: 'BTS', value: row.bts, goal: row.dortGoal * 0.4, kind: 'number', color: '#f7630c', icon: <Activity size={16} /> },
-    { key: 'hsi', label: 'HSI', value: row.hsi, goal: row.dortGoal * 0.1, kind: 'number', color: '#e3008c', icon: <TrendingUp size={16} /> },
-    { key: 'visa', label: 'VISA', value: row.visa, goal: 0, kind: 'number', color: '#e74856', icon: <BarChart3 size={16} /> },
+    { key: 'netRevenue', label: 'Net Revenue', value: row.netRevenue, goal: row.netRevenueGoal, kind: 'money', color: '#16c60c' },
+    { key: 'accessoryRevenue', label: 'Accessories', value: row.accessoryRevenue, goal: row.accessoryGoal, kind: 'money', color: '#00b7c3' },
+    { key: 'totalPp', label: 'Total PP', value: row.totalPp, goal: row.dortGoal, kind: 'number', color: '#7c5ff5' },
+    { key: 'traffic', label: 'Traffic', value: row.traffic, goal: 0, kind: 'number', color: '#f7b731' },
+    { key: 'vl', label: 'Voice Lines', value: row.vl, goal: row.dortGoal * 0.5, kind: 'number', color: '#0f7ad8' },
+    { key: 'bts', label: 'BTS', value: row.bts, goal: row.dortGoal * 0.4, kind: 'number', color: '#f7630c' },
+    { key: 'hsi', label: 'HSI', value: row.hsi, goal: row.dortGoal * 0.1, kind: 'number', color: '#e3008c' },
+    { key: 'visa', label: 'VISA', value: row.visa, goal: 0, kind: 'number', color: '#e74856' },
   ]
 }
 
-function SnapshotCard({ metric, goal, today }: { metric: SnapshotMetric; goal?: Goal; today: string }) {
-  const log = goal?.dailyLog ?? {}
-  const savedToday = log[today]
-  const mtdTotal = mtdFromDailyLog(log, today, false)
-  const todayActual = savedToday ?? metric.value
-  const todayGoal = Math.max(0, metric.goal)
-
-  let snapshotState = 'Live Today'
-  if (savedToday !== undefined) {
-    snapshotState = 'Saved Today'
-  }
-
-  const goalGap = todayGoal > 0 ? todayActual - todayGoal : null
-  const goalGapLabel = goalGap === null
-    ? '-'
-    : `${goalGap >= 0 ? '+' : '-'}${formatMetric(Math.abs(goalGap), metric.kind)}`
-
+function MetricTable({ metrics, goals, storeId, today }: { metrics: SnapshotMetric[]; goals: Goal[]; storeId: string; today: string }) {
   return (
-    <Card className="flex min-h-[218px] flex-col justify-between !p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md" style={{ background: `${metric.color}18`, color: metric.color }}>
-              {metric.icon}
-            </span>
-            <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-[var(--text)]">{metric.label}</h2>
-              <p className="text-[10px] font-medium uppercase text-[var(--text-tertiary)]">Store-gated Source</p>
-            </div>
-          </div>
-        </div>
-        <Badge size="sm" color={metric.color} variant="soft">{snapshotState}</Badge>
+    <Panel flush>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="text-xs text-[var(--text-secondary)]">
+            <tr>
+              <th className="px-4 py-3 font-medium sm:px-5">Metric</th>
+              <th className="px-4 py-3 text-right font-medium">Today</th>
+              <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">Goal</th>
+              <th className="w-[34%] px-4 py-3 font-medium">Progress</th>
+              <th className="hidden px-4 py-3 text-right font-medium sm:table-cell">Gap</th>
+              <th className="px-4 py-3 text-right font-medium sm:px-5">Month</th>
+            </tr>
+          </thead>
+          <tbody>
+            {metrics.map((metric) => {
+              const log = snapshotGoalForMetric(goals, metric.key, storeId)?.dailyLog ?? {}
+              const actual = log[today] ?? metric.value
+              const goal = Math.max(0, metric.goal)
+              const percent = goal > 0 ? (actual / goal) * 100 : null
+              const gap = actual - goal
+              return (
+                <tr key={metric.key} className="border-t border-[var(--border)]">
+                  <th scope="row" className="px-4 py-3.5 font-medium text-[var(--text)] sm:px-5">{metric.label}</th>
+                  <td className="px-4 py-3.5 text-right font-display text-lg font-bold text-[var(--text)]">{formatMetric(actual, metric.kind)}</td>
+                  <td className="hidden px-4 py-3.5 text-right text-[var(--text-secondary)] sm:table-cell">{goal > 0 ? formatMetric(goal, metric.kind) : 'None'}</td>
+                  <td className="px-4 py-3.5">
+                    {percent === null ? <span className="text-[var(--text-tertiary)]">No goal set</span> : (
+                      <div className="flex items-center gap-3">
+                        <GoalBar percent={percent} className="hidden sm:block" />
+                        <span className="w-14 shrink-0 text-right font-semibold tabular-nums" style={{ color: paceTextColor(percent) }}>{Math.round(percent)}%</span>
+                      </div>
+                    )}
+                  </td>
+                  <td className="hidden px-4 py-3.5 text-right text-[var(--text-secondary)] sm:table-cell">
+                    {percent === null ? '' : gap >= 0 ? `${formatMetric(gap, metric.kind)} over` : `${formatMetric(-gap, metric.kind)} to go`}
+                  </td>
+                  <td className="px-4 py-3.5 text-right text-[var(--text-secondary)] sm:px-5">{formatMetric(mtdFromDailyLog(log, today), metric.kind)}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
       </div>
-
-      <div className="grid grid-cols-2 gap-2.5">
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Today's Actual</div>
-          <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">{formatMetric(todayActual, metric.kind)}</div>
-        </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">MTD Snapshot</div>
-          <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">{formatMetric(mtdTotal, metric.kind)}</div>
-        </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Today Goal</div>
-          <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">{todayGoal > 0 ? formatMetric(todayGoal, metric.kind) : '-'}</div>
-        </div>
-        <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-          <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Gap</div>
-          <div className={`mt-1 text-2xl font-semibold tabular-nums ${goalGap === null ? 'text-[var(--text-tertiary)]' : goalGap >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-            {goalGapLabel}
-          </div>
-        </div>
-      </div>
-    </Card>
+    </Panel>
   )
 }
 
@@ -344,22 +333,11 @@ export function GoalsPage() {
   return (
     <div className="performance-suite goals-performance-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<BarChart3 size={18} />}
-        eyebrow="Targets and pace"
-        title="Performance Snapshot"
-        description={isMainDashboard
-          ? 'Review the all-store Source snapshot and store-labeled end-of-day history.'
-          : 'Compare today’s actuals, daily goals, month-to-date snapshots, and remaining gaps.'}
-        meta={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            <CalendarDays size={14} />
-            {new Date().toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' })} · {storeLabel}
-            {sourceUpdated ? ` · Source ${sourceUpdated}` : ''}
-          </span>
-        }
+        title="Goals"
+        meta={`${storeLabel}${sourceUpdated ? `, updated ${sourceUpdated}` : ''}`}
         actions={canChooseStore ? (
               <Select
-                label="Store"
+                aria-label="Store"
                 value={snapshotScopeId}
                 onChange={(event) => setSelectedStoreId(normalizeStoreId(event.target.value))}
                 className="w-full sm:w-64"
@@ -372,44 +350,31 @@ export function GoalsPage() {
             ) : undefined}
       />
 
-      <div className="performance-content flex-1 overflow-y-auto p-4">
+      <div className="performance-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
         {sourceQuery.isLoading && (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, index) => (
-              <div key={index} className="shimmer h-[158px] rounded-lg" />
-            ))}
+            <div className="shimmer h-96 rounded-xl md:col-span-2 xl:col-span-4" />
           </div>
         )}
 
         {!sourceQuery.isLoading && !sourceRow && (
           <EmptyState
             icon={<BarChart3 size={22} />}
-            title="No performance snapshot found"
+            title="No results for this store"
             description="The selected store does not match a Source row. Check its store number or dealer code in Store Details."
           />
         )}
 
-        {sourceRow && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {metrics.map((metric) => (
-              <SnapshotCard
-                key={metric.key}
-                metric={metric}
-                goal={snapshotGoalForMetric(goals, metric.key, snapshotScopeId)}
-                today={today}
-              />
-            ))}
-          </div>
-        )}
+        {sourceRow && <MetricTable metrics={metrics} goals={goals} storeId={snapshotScopeId} today={today} />}
 
         {pastEoDRows.length > 0 && (
           <div className="mt-6">
             <h2 className="mb-3 text-lg font-semibold text-[var(--text)]">
-              Past End of Day
+              Past days
             </h2>
-            <div className="overflow-hidden overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+            <div className="overflow-hidden overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
               <table className="w-full whitespace-nowrap text-left text-sm">
-                <thead className="border-b border-[var(--border)] bg-[var(--surface-3)] text-[var(--text-secondary)]">
+                <thead className="border-b border-[var(--border)] text-xs text-[var(--text-secondary)]">
                   <tr>
                     <th className="px-4 py-3 font-medium">Date</th>
                     {isMainDashboard && <th className="px-4 py-3 font-medium">Store</th>}

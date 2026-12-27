@@ -2,6 +2,11 @@ export function cn(...classes: (string | undefined | null | false)[]) {
   return classes.filter(Boolean).join(' ')
 }
 
+/** Translucent version of any CSS color, including `var(--token)`. */
+export function tint(color: string, percent: number) {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`
+}
+
 export function formatTime(date: Date): string {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
@@ -80,4 +85,13 @@ export function getWeekStart(date: Date): Date {
   d.setDate(d.getDate() - day)
   d.setHours(0, 0, 0, 0)
   return d
+}
+
+/** YYYY-MM-DD in the store's own time zone. toISOString() rolls over in the evening. */
+export function localDateKey(date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-')
 }

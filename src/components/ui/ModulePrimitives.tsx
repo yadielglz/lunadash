@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { AlertCircle, CheckCircle2, Info, TriangleAlert } from 'lucide-react'
 import { cn } from '../../lib/utils'
+import { paceColor } from '../../lib/pace'
 
 export function PageFrame({ children, width = 'wide', className }: {
   children: ReactNode
@@ -8,7 +9,7 @@ export function PageFrame({ children, width = 'wide', className }: {
   className?: string
 }) {
   const maxWidth = width === 'standard' ? 'max-w-5xl' : width === 'wide' ? 'max-w-7xl' : 'max-w-full'
-  return <div className={cn('page-frame w-full mx-auto px-3.5 py-4 sm:px-6 sm:py-5', maxWidth, className)}>{children}</div>
+  return <div className={cn('page-frame w-full mx-auto pb-8', maxWidth, className)}>{children}</div>
 }
 
 export function SectionHeader({ title, description, icon, action, className }: {
@@ -45,7 +46,7 @@ export function StatusDot({ tone = 'neutral', label }: {
   }[tone]
 
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)]">
+    <span className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
       <span className={cn('h-1.5 w-1.5 rounded-full', dotColor)} aria-hidden="true" />
       {label}
     </span>
@@ -53,56 +54,115 @@ export function StatusDot({ tone = 'neutral', label }: {
 }
 
 type ModuleHeaderProps = {
-  icon: ReactNode
   title: string
-  description: ReactNode
-  eyebrow?: string
+  description?: ReactNode
+  /** Live facts about the page. Shown in place of the description. */
   meta?: ReactNode
   actions?: ReactNode
-  persistActionsOnCollapse?: boolean
   children?: ReactNode
   className?: string
 }
 
-export function ModuleHeader({ icon, title, description, eyebrow, meta, actions, children, className }: ModuleHeaderProps) {
+export function ModuleHeader({ title, description, meta, actions, children, className }: ModuleHeaderProps) {
+  const detail = meta ?? description
   return (
-    <header className={cn(
-      'relative border-b border-[var(--border)] bg-[var(--surface)] px-4 py-4 sm:px-6 sm:py-5 mb-5',
-      className
-    )}>
-      <div className="mx-auto max-w-[1440px]">
-        <div className="flex flex-col gap-3.5 md:flex-row md:items-end md:justify-between md:gap-6">
-          <div className="min-w-0 flex-1">
-            {eyebrow && (
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-tertiary)] mb-1">
-                <span className="text-[var(--text-secondary)]" aria-hidden="true">{icon}</span>
-                <span>{eyebrow}</span>
-              </div>
-            )}
-            <div className="flex items-center gap-2.5">
-              {!eyebrow && (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-2)] text-[var(--text)] border border-[var(--border)]" aria-hidden="true">
-                  {icon}
-                </span>
-              )}
-              <h1 className="text-xl sm:text-2xl font-bold text-[var(--text)] tracking-[-0.025em] leading-tight">
-                {title}
-              </h1>
-            </div>
-            <div className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 leading-relaxed max-w-3xl">
-              {description}
-            </div>
-            {meta && <div className="overflow-x-auto text-xs text-[var(--text-tertiary)] mt-2">{meta}</div>}
-          </div>
-          {actions && (
-            <div className="flex w-full shrink-0 items-center gap-2 overflow-x-auto pb-0.5 md:w-auto md:flex-wrap md:justify-end md:overflow-visible md:pb-0">
-              {actions}
-            </div>
-          )}
+    <header className={cn('shrink-0 px-4 pb-4 pt-5 sm:px-5 lg:px-7 lg:pt-6', className)}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+        <div className="min-w-0">
+          <h1 className="text-[1.625rem] font-bold leading-tight tracking-[-0.01em] text-[var(--text)]">{title}</h1>
+          {detail && <div className="mt-1 text-sm text-[var(--text-secondary)]">{detail}</div>}
         </div>
-        {children && <div className="mt-4 pt-3.5 border-t border-[var(--border)]">{children}</div>}
+        {actions && (
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0 lg:justify-end">{actions}</div>
+        )}
       </div>
+      {children && <div className="mt-4 space-y-3 empty:hidden">{children}</div>}
     </header>
+  )
+}
+
+/** The one selected-of-many control: views, filters, modes. */
+export function SegmentedControl<T extends string>({ options, value, onChange, label, className }: {
+  options: { value: T; label: ReactNode; count?: number }[]
+  value: T
+  onChange: (value: T) => void
+  label: string
+  className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={cn('control-strip max-w-full rounded-lg bg-[var(--surface-3)] p-[3px]', className)}>
+      {options.map((option) => {
+        const active = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              'flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
+              active ? 'bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-card)]' : 'text-[var(--text-secondary)] hover:text-[var(--text)]',
+            )}
+          >
+            {option.label}
+            {option.count !== undefined && <span className="tabular-nums text-[var(--text-tertiary)]">{option.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** On/off chip for filters that can combine. */
+export function ToggleChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors',
+        active
+          ? 'border-accent/40 bg-[var(--accent-light)] text-[var(--accent)]'
+          : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)]',
+      )}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** Titled white panel. `flush` drops the body padding for lists and tables. */
+export function Panel({ title, detail, action, children, flush = false, className }: {
+  title?: ReactNode
+  detail?: ReactNode
+  action?: ReactNode
+  children: ReactNode
+  flush?: boolean
+  className?: string
+}) {
+  return (
+    <section className={cn('min-w-0 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]', className)}>
+      {title && (
+        <div className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 sm:px-5">
+          <div className="min-w-0">
+            <h2 className="text-base font-bold leading-snug text-[var(--text)]">{title}</h2>
+            {detail && <p className="text-xs text-[var(--text-secondary)]">{detail}</p>}
+          </div>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+      )}
+      <div className={flush ? undefined : cn('px-4 pb-4 sm:px-5 sm:pb-5', !title && 'pt-4 sm:pt-5')}>{children}</div>
+    </section>
+  )
+}
+
+/** Progress toward a goal. The bar is capped; the number beside it is not. */
+export function GoalBar({ percent, className }: { percent: number; className?: string }) {
+  return (
+    <div className={cn('h-2 w-full overflow-hidden rounded-full bg-[var(--surface-3)]', className)} aria-hidden="true">
+      <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, background: paceColor(percent) }} />
+    </div>
   )
 }
 
@@ -118,16 +178,16 @@ type EmptyStateProps = {
 export function EmptyState({ icon, title, description, action, compact = false, className }: EmptyStateProps) {
   return (
     <div className={cn(
-      'flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-2)]/50 p-6 sm:p-10',
+      'flex flex-col items-center justify-center text-center rounded-xl border border-dashed border-[var(--border-strong)] p-6 sm:p-10',
       compact && 'p-4 sm:p-5',
       className
     )}>
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--surface)] border border-[var(--border)] text-[var(--accent)] mb-2.5" aria-hidden="true">
+      <div className="mb-3 text-[var(--text-tertiary)]" aria-hidden="true">
         {icon}
       </div>
       <div className="max-w-md">
-        <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
-        <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">{description}</p>
+        <h3 className="text-base font-semibold text-[var(--text)]">{title}</h3>
+        <p className="text-sm text-[var(--text-secondary)] mt-1 leading-relaxed">{description}</p>
       </div>
       {action && <div className="mt-3.5">{action}</div>}
     </div>
@@ -188,7 +248,7 @@ export function InlineNotice({ tone = 'info', title, children, action, className
       <span className={cn('shrink-0 mt-0.5', style.iconColor)} aria-hidden="true">{noticeIcons[tone]}</span>
       <div className="min-w-0 flex-1">
         {title && <div className="text-sm font-semibold text-[var(--text)]">{title}</div>}
-        <div className="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">{children}</div>
+        <div className="text-sm text-[var(--text-secondary)]">{children}</div>
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -211,7 +271,7 @@ export function ModuleSkeleton({ rows = 3, className }: { rows?: number; classNa
 
 export function WorkflowSteps({ steps, current, className }: { steps: string[]; current: number; className?: string }) {
   return (
-    <ol className={cn('flex flex-wrap items-center gap-2', className)} aria-label="Workflow progress">
+    <ol className={cn('flex flex-wrap items-center gap-x-5 gap-y-2 px-4 pb-4 sm:px-5 lg:px-7', className)} aria-label="Workflow progress">
       {steps.map((step, index) => {
         const isPast = index < current
         const isCurrent = index === current
@@ -219,19 +279,17 @@ export function WorkflowSteps({ steps, current, className }: { steps: string[]; 
           <li
             key={step}
             className={cn(
-              'flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-colors',
+              'flex items-center gap-2 text-sm font-medium',
               isCurrent
-                ? 'bg-[var(--accent)] text-white border-[var(--accent)]'
-                : isPast
-                ? 'bg-[var(--surface-2)] text-[var(--text)] border-[var(--border)]'
-                : 'bg-[var(--surface)] text-[var(--text-tertiary)] border-[var(--border)]'
+                ? 'text-[var(--text)]'
+                : 'text-[var(--text-secondary)]'
             )}
             aria-current={isCurrent ? 'step' : undefined}
           >
             <span className={cn(
-              'flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-semibold',
+              'flex h-5 w-5 items-center justify-center rounded-full text-2xs font-semibold',
               isCurrent
-                ? 'bg-white/20 text-white'
+                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
                 : isPast
                 ? 'bg-[var(--status-good-bg)] text-[var(--status-good-text)]'
                 : 'bg-[var(--surface-3)] text-[var(--text-tertiary)]'

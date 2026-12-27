@@ -60,11 +60,11 @@ function MetricTile({
 }) {
   return (
     <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
-      <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{label}</div>
+      <div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div>
       <div className="mt-1 text-lg font-semibold tabular-nums text-[var(--text)]">
         {money ? formatMoney(value) : formatNumber(value)}
       </div>
-      {helper && <div className="mt-1 truncate text-[10px] text-[var(--text-tertiary)]">{helper}</div>}
+      {helper && <div className="mt-1 truncate text-2xs text-[var(--text-tertiary)]">{helper}</div>}
     </div>
   )
 }
@@ -80,7 +80,7 @@ function SectionTitle({
 }) {
   return (
     <div className="flex min-w-0 items-start gap-2">
-      <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+      <span className="mt-0.5 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg bg-accent/10 text-[var(--accent)]">
         {icon}
       </span>
       <div className="min-w-0">
@@ -205,9 +205,7 @@ export function PerformanceUpdatePage() {
     return (
       <div className="performance-suite performance-update-page flex h-full flex-col">
         <ModuleHeader
-          icon={<UploadCloud size={18} />}
-          eyebrow="Controlled tracker entry"
-          title="Data Updates"
+          title="Data updates"
           description="Manually post verified tracker values to the Google Sheet."
         />
         <div className="performance-content flex flex-1 items-center justify-center p-4">
@@ -227,10 +225,8 @@ export function PerformanceUpdatePage() {
   return (
     <div className="performance-suite performance-update-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<UploadCloud size={18} />}
-        eyebrow="Controlled tracker entry"
-        title="Data Updates"
-        description="Update Traffic, Accessories, VL, BTS, and HSI directly in the connected Google Sheet."
+        title="Data updates"
+        description="Post traffic, accessories, VL, BTS and HSI to the Google Sheet."
         actions={
           <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} onClick={loadData} loading={loading}>
             Refresh
@@ -239,13 +235,12 @@ export function PerformanceUpdatePage() {
       />
       <WorkflowSteps steps={['Select store', 'Enter values', 'Review and post']} current={message ? 2 : selectedRow ? 1 : 0} />
 
-      <div className="performance-content flex-1 overflow-y-auto p-4">
+      <div className="performance-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
           <Card noPadding className="overflow-hidden">
             <div className="border-b border-[var(--border)] p-3">
-              <div className="relative">
-                <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-                <Input className="pl-8" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search stores" />
+              <div>
+                <Input aria-label="Search stores" icon={<Search size={16} />} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search stores" />
               </div>
             </div>
             <div className="max-h-72 overflow-y-auto xl:max-h-[calc(100vh-15rem)]">
@@ -258,7 +253,7 @@ export function PerformanceUpdatePage() {
                     type="button"
                     onClick={() => setSelectedStoreCode(normalizeStoreId(row.storeCode))}
                     className={`block w-full border-b border-[var(--border)] px-3 py-3 text-left transition-colors ${
-                      selected ? 'bg-[var(--accent)]/10' : 'hover:bg-[var(--reveal-bg)]'
+                      selected ? 'bg-accent/10' : 'hover:bg-[var(--reveal-bg)]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -266,10 +261,10 @@ export function PerformanceUpdatePage() {
                       <span className="text-xs text-[var(--text-tertiary)]">{dealer.code}</span>
                     </div>
                     <div className="mt-0.5 truncate text-xs text-[var(--text-tertiary)]">{dealer.location}</div>
-                    <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] text-[var(--text-secondary)]">
-                      <span className="rounded-md bg-[var(--surface-2)] px-2 py-1 tabular-nums">{formatMoney(row.netRevenue)}</span>
-                      <span className="rounded-md bg-[var(--surface-2)] px-2 py-1 tabular-nums">VL {formatNumber(row.vl)}</span>
-                      <span className="rounded-md bg-[var(--surface-2)] px-2 py-1 tabular-nums">BTS {formatNumber(row.bts)}</span>
+                    <div className="mt-1.5 flex gap-4 text-xs tabular-nums text-[var(--text-secondary)]">
+                      <span>{formatMoney(row.netRevenue)}</span>
+                      <span>VL {formatNumber(row.vl)}</span>
+                      <span>BTS {formatNumber(row.bts)}</span>
                     </div>
                   </button>
                 )
@@ -320,34 +315,34 @@ export function PerformanceUpdatePage() {
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <SectionTitle
                   icon={<SlidersHorizontal size={16} />}
-                  title="Manual Tracker Adjustment"
-                  detail="Use this when you need to overwrite the current tracker values directly."
+                  title="New values"
+                  detail="These replace what is in the tracker now. Leave a field blank to keep its current value."
                 />
                 <Button icon={<UploadCloud size={13} />} loading={saving} onClick={save} disabled={!selectedRow}>
-                  Save Adjustment
+                  Post to tracker
                 </Button>
               </div>
 
               <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
                 <div>
                   <Input label="Traffic" inputMode="decimal" value={draft.traffic} onChange={(e) => setDraft((d) => ({ ...d, traffic: metricInputValue(e.target.value) }))} />
-                  <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.traffic ?? 0)}</p>
+                  <p className="mt-1 text-2xs text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.traffic ?? 0)}</p>
                 </div>
                 <div>
                   <Input label="Accessories" inputMode="decimal" value={draft.accessoryRevenue} onChange={(e) => setDraft((d) => ({ ...d, accessoryRevenue: metricInputValue(e.target.value) }))} />
-                  <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">Current {formatMoney(selectedRow?.accessoryRevenue ?? 0)}</p>
+                  <p className="mt-1 text-2xs text-[var(--text-tertiary)]">Current {formatMoney(selectedRow?.accessoryRevenue ?? 0)}</p>
                 </div>
                 <div>
                   <Input label="VL" inputMode="decimal" value={draft.vl} onChange={(e) => setDraft((d) => ({ ...d, vl: metricInputValue(e.target.value) }))} />
-                  <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.vl ?? 0)}</p>
+                  <p className="mt-1 text-2xs text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.vl ?? 0)}</p>
                 </div>
                 <div>
                   <Input label="BTS" inputMode="decimal" value={draft.bts} onChange={(e) => setDraft((d) => ({ ...d, bts: metricInputValue(e.target.value) }))} />
-                  <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.bts ?? 0)}</p>
+                  <p className="mt-1 text-2xs text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.bts ?? 0)}</p>
                 </div>
                 <div>
                   <Input label="HSI" inputMode="decimal" value={draft.hsi} onChange={(e) => setDraft((d) => ({ ...d, hsi: metricInputValue(e.target.value) }))} />
-                  <p className="mt-1 text-[10px] text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.hsi ?? 0)}</p>
+                  <p className="mt-1 text-2xs text-[var(--text-tertiary)]">Current {formatNumber(selectedRow?.hsi ?? 0)}</p>
                 </div>
               </div>
             </Card>

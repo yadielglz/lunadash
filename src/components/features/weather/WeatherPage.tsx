@@ -103,8 +103,8 @@ function WeatherRadarMap({ lat, lon, frame, host, theme }: { lat: number; lon: n
       <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-[var(--accent)] shadow-[0_0_0_8px_rgba(226,0,116,0.2),0_0_24px_rgba(226,0,116,0.75)]" />
       <div className={`absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-full border ${lightMap ? 'border-slate-700/20' : 'border-white/20'}`} />
       <div className={lightMap
-        ? 'absolute bottom-3 right-3 rounded-md bg-white/75 px-2 py-1 text-[10px] font-semibold text-slate-500 shadow-sm'
-        : 'absolute bottom-3 right-3 rounded-md bg-black/45 px-2 py-1 text-[10px] font-semibold text-white/45'
+        ? 'absolute bottom-3 right-3 rounded-md bg-white/75 px-2 py-1 text-2xs font-semibold text-slate-500 shadow-sm'
+        : 'absolute bottom-3 right-3 rounded-md bg-black/45 px-2 py-1 text-2xs font-semibold text-white/45'
       }>
         RainViewer | CARTO
       </div>
@@ -175,7 +175,7 @@ function WeatherRadarCard({ location }: { location: WeatherLocation }) {
             ? 'border border-slate-200/80 bg-white/85 text-slate-900'
             : 'border border-white/10 bg-black/55 text-white'
         }`}>
-          <div className={`flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] ${
+          <div className={`flex items-center gap-2 text-xs font-bold first-letter:uppercase ${
             !isDarkTheme(theme) ? 'text-slate-500' : 'text-white/60'
           }`}>
             <Radar size={13} />
@@ -237,10 +237,8 @@ export function WeatherPage() {
   return (
     <div className="tool-suite weather-tool-page flex h-full flex-col">
       <ModuleHeader
-        icon={<Radar size={18} />}
-        eyebrow="Local conditions"
         title="Weather"
-        description="Review current conditions, short-range radar, and the seven-day outlook for the selected location."
+        description="Conditions, radar and the week ahead"
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -255,7 +253,7 @@ export function WeatherPage() {
             {/* °F / °C toggle */}
             <button
               onClick={toggleTempUnit}
-              className="flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:border-[var(--accent)]/40 hover:bg-[var(--surface-3)]"
+              className="flex h-8 items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 text-sm font-semibold text-[var(--accent)] transition-colors hover:border-accent/40 hover:bg-[var(--surface-3)]"
               title="Toggle temperature unit"
             >
               <Thermometer size={13} />
@@ -265,7 +263,7 @@ export function WeatherPage() {
         }
       >
         {storeWeatherLocation ? (
-          <div className="inline-flex max-w-full items-center gap-2 rounded-lg border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-3 py-2 text-sm text-[var(--text)]">
+          <div className="inline-flex max-w-full items-center gap-2 rounded-lg border border-accent/25 bg-accent/10 px-3 py-2 text-sm text-[var(--text)]">
             <MapPin size={14} className="text-[var(--accent)]" />
             <span className="truncate">{storeWeatherLocation.name}</span>
           </div>
@@ -397,13 +395,13 @@ export function WeatherPage() {
                 {data.alerts.length > 0 && (
                   <div className="mt-4 space-y-2">
                     {data.alerts.slice(0, 2).map((alert) => (
-                      <div key={alert.id} className="rounded-lg border border-red-500/25 bg-red-500/10 p-3">
+                      <div key={alert.id} className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-3">
                         <div className="flex items-start gap-2">
-                          <AlertTriangle size={16} className="mt-0.5 text-red-400" />
+                          <AlertTriangle size={16} className="mt-0.5 text-[var(--status-danger-text)]" />
                           <div>
                             <div className="text-sm font-semibold text-[var(--text)]">{alert.event}</div>
                             <div className="mt-0.5 text-xs text-[var(--text-secondary)]">{alert.headline}</div>
-                            {alert.area && <div className="mt-1 text-[10px] text-[var(--text-tertiary)]">{alert.area}</div>}
+                            {alert.area && <div className="mt-1 text-2xs text-[var(--text-tertiary)]">{alert.area}</div>}
                           </div>
                         </div>
                       </div>
@@ -418,7 +416,7 @@ export function WeatherPage() {
                 )}
 
                 {data.alertsUnavailable && (
-                  <div className="mt-4 rounded-lg border border-yellow-500/25 bg-yellow-500/10 p-3 text-xs text-yellow-200">
+                  <div className="mt-4 rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] p-3 text-xs text-[var(--status-warn-text)]">
                     National Weather Service alerts could not be loaded for this location.
                   </div>
                 )}
@@ -438,17 +436,17 @@ export function WeatherPage() {
                         transition={{ delay: i * 0.04 }}
                         className={`flex items-center justify-between gap-3 rounded-lg border p-2.5 ${
                           isToday
-                            ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10'
+                            ? 'border-accent/40 bg-accent/10'
                             : 'border-[var(--border)] bg-[var(--surface-3)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="text-xl leading-none">{dayWeather.icon}</span>
                           <div className="min-w-0">
-                            <div className="text-xs font-semibold uppercase text-[var(--text-secondary)]">
+                            <div className="text-xs font-semibold first-letter:uppercase text-[var(--text-secondary)]">
                               {isToday ? 'Today' : format(new Date(dateStr + 'T12:00'), 'EEE')}
                             </div>
-                            <div className="flex items-center gap-1 text-[10px] text-[var(--text-tertiary)]">
+                            <div className="flex items-center gap-1 text-2xs text-[var(--text-tertiary)]">
                               <Droplets size={8} />
                               {data.daily.precipitation_probability_max[i]}%
                             </div>
@@ -456,7 +454,7 @@ export function WeatherPage() {
                         </div>
                         <div className="text-right">
                           <div className="text-sm font-semibold text-[var(--text)]">{fmt(data.daily.temperature_2m_max[i])}{unit}</div>
-                          <div className="text-[10px] text-[var(--text-tertiary)]">{fmt(data.daily.temperature_2m_min[i])}{unit}</div>
+                          <div className="text-2xs text-[var(--text-tertiary)]">{fmt(data.daily.temperature_2m_min[i])}{unit}</div>
                         </div>
                       </motion.div>
                     )

@@ -69,7 +69,7 @@ export function MonthlyCalendar({ canEdit = false }: { canEdit?: boolean }) {
           {/* Weekday headers */}
           <div className="grid grid-cols-7 border-b border-[var(--border)]">
             {weekdayHeaders.map((d) => (
-              <div key={d} className="py-2 text-center text-[10px] font-medium text-[var(--text-secondary)]">{d}</div>
+              <div key={d} className="py-2 text-center text-2xs font-medium text-[var(--text-secondary)]">{d}</div>
             ))}
           </div>
 
@@ -87,13 +87,13 @@ export function MonthlyCalendar({ canEdit = false }: { canEdit?: boolean }) {
                   key={dateStr}
                   onClick={() => setSelectedDate(isSelected ? null : dateStr)}
                   className={`border-b border-r border-[var(--border)] p-1.5 ${compactSchedule ? 'min-h-[58px]' : 'min-h-[72px]'} cursor-pointer transition-colors ${
-                    isSelected ? 'bg-[var(--accent)]/10' :
-                    isToday ? 'bg-[var(--accent)]/5' :
+                    isSelected ? 'bg-accent/10' :
+                    isToday ? 'bg-accent/5' :
                     !isCurrentMonth ? 'opacity-30' : 'hover:bg-[var(--reveal-bg)]'
                   }`}
                 >
                   <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-semibold mb-1 ${
-                    isToday ? 'bg-[var(--accent)] text-white' : 'text-[var(--text)]'
+                    isToday ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text)]'
                   }`}>
                     {format(day, 'd')}
                   </div>
@@ -103,7 +103,7 @@ export function MonthlyCalendar({ canEdit = false }: { canEdit?: boolean }) {
                       return emp ? (
                         <div
                           key={shift.id}
-                          className="rounded text-[9px] px-1 py-0.5 truncate leading-tight"
+                          className="rounded text-2xs px-1 py-0.5 truncate leading-tight"
                           style={{
                             background: hexToRgba(emp.color, 0.18),
                             color: emp.color,
@@ -114,7 +114,7 @@ export function MonthlyCalendar({ canEdit = false }: { canEdit?: boolean }) {
                       ) : null
                     })}
                     {dayShifts.length > 2 && (
-                      <div className="text-[9px] text-[var(--text-tertiary)] pl-1">+{dayShifts.length - 2}</div>
+                      <div className="text-2xs text-[var(--text-tertiary)] pl-1">+{dayShifts.length - 2}</div>
                     )}
                   </div>
                 </div>
@@ -173,10 +173,10 @@ export function MonthlyCalendar({ canEdit = false }: { canEdit?: boolean }) {
                             <div className="w-2 h-2 rounded-full" style={{ background: emp.color }} />
                             <span className="text-xs font-medium text-[var(--text)]">{emp.name}</span>
                           </div>
-                          <div className="text-[10px] text-[var(--text-secondary)] mt-1">
+                          <div className="text-2xs text-[var(--text-secondary)] mt-1">
                             {showShiftNames ? `${shift.type} · ` : ''}{formatShiftTime(shift.startTime, shift.endTime)}
                           </div>
-                          {showShiftNotes && shift.note && <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5 italic">{shift.note}</div>}
+                          {showShiftNotes && shift.note && <div className="text-2xs text-[var(--text-tertiary)] mt-0.5 italic">{shift.note}</div>}
                         </Card>
                       )
                     })

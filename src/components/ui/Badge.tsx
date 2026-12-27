@@ -1,5 +1,5 @@
 import { ReactNode } from 'react'
-import { cn } from '../../lib/utils'
+import { cn, tint } from '../../lib/utils'
 
 interface BadgeProps {
   children: ReactNode
@@ -22,7 +22,7 @@ export function Badge({
 }: BadgeProps) {
   const base = 'inline-flex items-center gap-1.5 font-medium rounded-md border transition-colors select-none whitespace-nowrap'
   const sizes = {
-    xs: 'text-[11px] px-1.5 py-0.5 leading-tight',
+    xs: 'text-2xs px-1.5 py-0.5',
     sm: 'text-xs px-2 py-0.5 leading-tight',
     md: 'text-xs px-2.5 py-1 leading-tight',
   }
@@ -30,9 +30,9 @@ export function Badge({
   if (color) {
     const styles: Record<string, React.CSSProperties> = {
       solid:   { background: color, borderColor: color, color: '#fff' },
-      soft:    { background: `${color}1a`, borderColor: `${color}38`, color },
-      outline: { background: 'transparent', borderColor: `${color}66`, color },
-      glass:   { background: `${color}18`, borderColor: `${color}33`, color },
+      soft:    { background: tint(color, 11), borderColor: tint(color, 28), color },
+      outline: { background: 'transparent', borderColor: tint(color, 40), color },
+      glass:   { background: tint(color, 11), borderColor: tint(color, 28), color },
     }
     return (
       <span className={cn(base, sizes[size], className)} style={styles[variant]}>
@@ -81,16 +81,16 @@ export function Badge({
       },
       tmobile: {
         solid:   'bg-[#E20074] border-[#E20074] text-white',
-        soft:    'bg-[#E20074]/12 border-[#E20074]/30 text-[#E20074]',
+        soft:    'bg-[#E20074]/10 border-[#E20074]/30 text-[#E20074]',
         outline: 'bg-transparent border-[#E20074]/35 text-[#E20074]',
-        glass:   'bg-[#E20074]/12 border-[#E20074]/30 text-[#E20074]',
+        glass:   'bg-[#E20074]/10 border-[#E20074]/30 text-[#E20074]',
         dot:     'bg-[#E20074]',
       },
       accent: {
-        solid:   'bg-[var(--accent)] border-[var(--accent)] text-white',
-        soft:    'bg-[var(--accent-light)] border-[var(--accent)]/30 text-[var(--accent)]',
-        outline: 'bg-transparent border-[var(--accent)]/35 text-[var(--accent)]',
-        glass:   'bg-[var(--accent-light)] border-[var(--accent)]/30 text-[var(--accent)]',
+        solid:   'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]',
+        soft:    'bg-[var(--accent-light)] border-accent/30 text-[var(--accent)]',
+        outline: 'bg-transparent border-accent/35 text-[var(--accent)]',
+        glass:   'bg-[var(--accent-light)] border-accent/30 text-[var(--accent)]',
         dot:     'bg-[var(--accent)]',
       },
     }
@@ -103,8 +103,8 @@ export function Badge({
   }
 
   const variants = {
-    solid:   'bg-[var(--accent)] border-[var(--accent)] text-white',
-    soft:    'bg-[var(--accent-light)] border-[var(--accent)]/30 text-[var(--accent)]',
+    solid:   'bg-[var(--accent)] border-[var(--accent)] text-[var(--accent-fg)]',
+    soft:    'bg-[var(--accent-light)] border-accent/30 text-[var(--accent)]',
     outline: 'bg-transparent border-[var(--border-strong)] text-[var(--text-secondary)]',
     glass:   'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text)]',
   }

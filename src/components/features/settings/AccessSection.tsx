@@ -273,7 +273,7 @@ export function AccessSection() {
           <p className="text-xs text-[var(--text-secondary)] mt-1">
             {accessLabel || 'Access user'} · Login {dealerCode || 'n/a'} · Role {accessRoleLabel(accessRole)} · Store {storeId || 'none'}
           </p>
-          <p className="text-[10px] text-[var(--text-tertiary)] mt-1">
+          <p className="text-2xs text-[var(--text-tertiary)] mt-1">
             Store Access: Dashboard, Schedule, Performance, Weather settings, and Scheduling settings · Manager: assigned store operations · District Manager: district store operations · Admin: all stores and access management
           </p>
         </div>
@@ -427,7 +427,7 @@ export function AccessSection() {
           )}
         </div>
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-[var(--status-danger-text)]">{error}</p>}
       </div>
     </Section>
   )

@@ -1,14 +1,15 @@
 export const APP_META = {
   name: 'LunaDash',
-  version: '26.1125.1210',
-  build: '202611251210',
+  version: '26.1227.1800',
+  build: '202612271800',
   codename: 'Rising-Moon',
   copyright: '© 2025 Glz Tech',
   supportEmail: 'support@glztech.com',
   updateNotes: [
-    'New Top Workspace Bar + Full-Bleed Canvas navigation with centered ⌘K Command Launcher',
-    'New Swiss Monochrome Precision visual system with Light-first Daylight default and true-neutral Obsidian Dark mode',
-    'New floating pill bottom dock and 2-column Workspaces sheet on mobile with full desktop parity',
-    'Open editorial ModuleHeader bars across all workspaces and unified KPI Ledger Strip on Today',
+    'New look: navy and cyan from the Luna mark, a new typeface with aligned figures, and four refreshed themes',
+    'New layout: a grouped side menu on computers and tablets, and a full-width tab bar on phones',
+    'Today shows results, a live floor timeline, appointments and a checklist you can tick in place',
+    'District, Goals and Commissions are rebuilt around progress to goal, with sortable columns and store comparison',
+    'Fixed: the daily checklist now resets at midnight store time instead of early evening',
   ],
 } as const

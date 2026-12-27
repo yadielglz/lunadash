@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BadgeDollarSign, CalendarDays, CheckCircle2, Printer, Save, Store, Target, Trash2, TrendingUp, UserRound, Users } from 'lucide-react'
+import { CalendarDays, Printer, Save, Trash2, UserRound } from 'lucide-react'
 import { format } from 'date-fns'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
@@ -58,7 +58,7 @@ function emptyPreference(employee: Employee): EmployeeSchedulePreference {
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
-      <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{label}</div>
+      <div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div>
       <div className="mt-1 text-base font-semibold tabular-nums text-[var(--text)]">{value}</div>
     </div>
   )
@@ -99,19 +99,14 @@ function escapeHtml(value: string) {
     .replace(/'/g, '&#039;')
 }
 
-function MetricHero({ icon, label, value, helper }: { icon: React.ReactNode; label: string; value: string; helper: string }) {
+function MetricHero({ label, value, helper }: { label: string; value: string; helper: string }) {
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4 shadow-[inset_0_1px_rgba(255,255,255,0.08)]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{label}</div>
-          <div className="mt-1 truncate text-2xl font-semibold tabular-nums text-[var(--text)]">{value}</div>
-          <div className="mt-1 truncate text-xs text-[var(--text-secondary)]">{helper}</div>
-        </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
-          {icon}
-        </span>
+    <div className="flex items-baseline justify-between gap-4 border-t border-[var(--border)] py-3 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <div className="text-sm font-medium text-[var(--text)]">{label}</div>
+        <div className="text-xs text-[var(--text-secondary)]">{helper}</div>
       </div>
+      <div className="font-display text-lg font-bold tabular-nums text-[var(--text)]">{value}</div>
     </div>
   )
 }
@@ -202,7 +197,7 @@ function buildEmployeeCommissionReportHtml(params: {
       <div class="tile"><div class="label">Latest Paid</div><div class="value">${escapeHtml(latest ? formatMoney(latest.commission) : '-')}</div></div>
       <div class="tile"><div class="label">Opportunity</div><div class="value">${escapeHtml(latest ? formatMoney(latest.commissionOpportunity) : '-')}</div></div>
       <div class="tile"><div class="label">Capture</div><div class="value">${escapeHtml(latest ? formatPercent(capturePercent(latest.commission, latest.commissionOpportunity)) : '-')}</div></div>
-      <div class="tile"><div class="label">Goals Hit</div><div class="value">${escapeHtml(latest ? `${goalsHit}/${goalStats.length || 5}` : '-')}</div></div>
+      <div class="tile"><div class="label">Goals hit</div><div class="value">${escapeHtml(latest ? `${goalsHit}/${goalStats.length || 5}` : '-')}</div></div>
     </section>
     <h2>Commission History</h2>
     <table><thead><tr><th>Date</th><th>Paid</th><th>Opp</th><th>Capture</th><th>Open</th><th>Accessories</th><th>Revenue</th><th>VAF</th><th>Voice</th><th>BTS</th></tr></thead><tbody>${rows}</tbody></table>
@@ -331,8 +326,6 @@ export function EmployeesPage() {
     return (
       <div className="operations-page employees-page flex h-full flex-col">
         <ModuleHeader
-          icon={<UserRound size={18} />}
-          eyebrow="People and availability"
           title="Team"
           description="Manage profiles, scheduling preferences, commission history, and recent sales activity."
         />
@@ -352,16 +345,14 @@ export function EmployeesPage() {
   return (
     <div className="operations-page employees-page flex h-full flex-col">
       <ModuleHeader
-        icon={<UserRound size={18} />}
-        eyebrow="People and availability"
         title="Team"
-        description="Manage profiles, scheduling preferences, commission history, and recent sales activity."
+        description={`${employees.length} people`}
         meta={message ? <span className="font-medium text-[var(--accent)]" role="status">{message}</span> : undefined}
       />
 
-      <div className="operations-content grid flex-1 overflow-y-auto lg:grid-cols-[300px_1fr] lg:overflow-hidden">
-        <aside className="employee-selector border-b border-[var(--border)] p-3 lg:border-b-0 lg:border-r">
-          <div className="employee-selector-list">
+      <div className="operations-content grid flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:content-stretch lg:grid-cols-[18rem_minmax(0,1fr)] lg:overflow-hidden">
+        <aside className="employee-selector min-w-0 border-b border-[var(--border)] px-2 pb-3 sm:px-3 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pl-5">
+          <div className="flex gap-1 overflow-x-auto lg:block lg:space-y-1">
             {employees.map((employee) => {
               const active = selectedEmployee?.id === employee.id
               const employeeTotal = sales
@@ -371,19 +362,19 @@ export function EmployeesPage() {
                 <button
                   key={employee.id}
                   onClick={() => setSelectedId(employee.id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left transition-colors ${
+                  className={`w-full min-w-[11rem] rounded-lg px-3 py-2.5 text-left transition-colors ${
                     active
-                      ? 'border-[var(--accent)] bg-[var(--accent)]/10'
-                      : 'border-transparent hover:border-[var(--border)] hover:bg-[var(--reveal-bg)]'
+                      ? 'bg-[var(--accent-light)]'
+                      : 'hover:bg-[var(--reveal-bg)]'
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: employee.color }} />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text)]">{employee.name}</span>
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-[var(--text-tertiary)]">
+                  <div className="mt-1 flex items-center justify-between gap-2 text-2xs text-[var(--text-tertiary)]">
                     <span className="truncate">{employee.role}</span>
-                    <span>{formatMoney(employeeTotal)} MTD</span>
+                    <span className="shrink-0 whitespace-nowrap">{formatMoney(employeeTotal)} MTD</span>
                   </div>
                 </button>
               )
@@ -392,19 +383,18 @@ export function EmployeesPage() {
         </aside>
 
         {selectedEmployee && draftPreference && (
-          <main className="employee-workspace overflow-visible p-4 lg:overflow-auto">
+          <main className="employee-workspace min-w-0 overflow-visible px-4 pb-8 pt-4 sm:px-5 lg:overflow-auto lg:pr-7 lg:pt-0">
             <div className="grid gap-4 xl:grid-cols-[1fr_1.15fr]">
               <div className="space-y-4">
                 <Card className="space-y-4">
                   <div className="flex items-center gap-2">
-                    <Store size={16} className="text-[var(--accent)]" />
-                    <h2 className="text-sm font-semibold text-[var(--text)]">Profile</h2>
+                    <h2 className="text-base font-bold text-[var(--text)]">Profile</h2>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Input label="Name" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
                     <Input label="Role" value={draftRole} onChange={(e) => setDraftRole(e.target.value)} />
                     <Select
-                      label="Assigned Store"
+                      label="Assigned store"
                       value={draftStoreId}
                       onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setDraftStoreId(e.target.value)}
                       disabled={!canChooseStore || storesLoading}
@@ -425,7 +415,7 @@ export function EmployeesPage() {
                             type="button"
                             onClick={() => setDraftColor(color)}
                             aria-label={`Set employee color ${color}`}
-                            className={`h-8 w-8 rounded-lg border transition-transform ${draftColor === color ? 'scale-105 border-white/40 ring-2 ring-[var(--accent)]/30' : 'border-[var(--border)] hover:scale-105'}`}
+                            className={`h-8 w-8 rounded-lg border transition-transform ${draftColor === color ? 'scale-105 border-white/40 ring-2 ring-accent/30' : 'border-[var(--border)] hover:scale-105'}`}
                             style={{ background: color }}
                           />
                         ))}
@@ -434,27 +424,27 @@ export function EmployeesPage() {
                   </div>
                   <div className="flex justify-end">
                     <Button size="sm" variant="primary" icon={<Save size={13} />} onClick={saveProfile}>
-                      Save Profile
+                      Save profile
                     </Button>
                   </div>
                 </Card>
 
                 <Card className="space-y-4">
                   <div className="flex items-center gap-2">
-                    <CalendarDays size={16} className="text-[var(--accent)]" />
-                    <h2 className="text-sm font-semibold text-[var(--text)]">Schedule Preferences</h2>
+                    <h2 className="text-base font-bold text-[var(--text)]">Schedule preferences</h2>
                   </div>
 
                   <div>
-                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Preferred Days</div>
+                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Preferred days</div>
                     <div className="flex flex-wrap gap-1.5">
                       {WEEKDAYS.map((day) => (
                         <button
                           key={day.value}
+                          type="button"
                           onClick={() => setDraftPreference((pref) => pref ? { ...pref, preferredDays: toggleNumber(pref.preferredDays, day.value) } : pref)}
-                          className={`rounded-md border px-2.5 py-1 text-xs ${
+                          className={`h-9 rounded-lg border px-3 text-sm ${
                             draftPreference.preferredDays.includes(day.value)
-                              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                              ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]'
                               : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)]'
                           }`}
                         >
@@ -465,15 +455,16 @@ export function EmployeesPage() {
                   </div>
 
                   <div>
-                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Unavailable Days</div>
+                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Unavailable days</div>
                     <div className="flex flex-wrap gap-1.5">
                       {WEEKDAYS.map((day) => (
                         <button
                           key={day.value}
+                          type="button"
                           onClick={() => setDraftPreference((pref) => pref ? { ...pref, unavailableDays: toggleNumber(pref.unavailableDays, day.value) } : pref)}
-                          className={`rounded-md border px-2.5 py-1 text-xs ${
+                          className={`h-9 rounded-lg border px-3 text-sm ${
                             draftPreference.unavailableDays.includes(day.value)
-                              ? 'border-red-400/40 bg-red-500/10 text-red-300'
+                              ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
                               : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)]'
                           }`}
                         >
@@ -484,7 +475,7 @@ export function EmployeesPage() {
                   </div>
 
                   <div>
-                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Preferred Blocks</div>
+                    <div className="mb-2 text-xs font-semibold text-[var(--text-secondary)]">Preferred blocks</div>
                     <div className="flex flex-wrap gap-1.5">
                       {blocks.length === 0 ? (
                         <span className="text-xs text-[var(--text-tertiary)]">Create schedule blocks in Settings to assign preferences.</span>
@@ -492,9 +483,9 @@ export function EmployeesPage() {
                         <button
                           key={block.id}
                           onClick={() => setDraftPreference((pref) => pref ? { ...pref, preferredBlocks: toggleString(pref.preferredBlocks, block.name) } : pref)}
-                          className={`rounded-md border px-2.5 py-1 text-xs ${
+                          className={`h-9 rounded-lg border px-3 text-sm ${
                             draftPreference.preferredBlocks.includes(block.name)
-                              ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                              ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]'
                               : 'border-[var(--border)] text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)]'
                           }`}
                         >
@@ -506,7 +497,7 @@ export function EmployeesPage() {
 
                   <div className="grid gap-3 sm:grid-cols-[160px_1fr]">
                     <Input
-                      label="Max Hours"
+                      label="Max hours"
                       type="number"
                       value={draftPreference.maxHoursPerWeek ?? ''}
                       onChange={(e) => setDraftPreference((pref) => pref ? { ...pref, maxHoursPerWeek: e.target.value ? num(e.target.value) : null } : pref)}
@@ -520,7 +511,7 @@ export function EmployeesPage() {
                   </div>
                   <div className="flex justify-end">
                     <Button size="sm" variant="primary" icon={<Save size={13} />} onClick={saveSchedulePreference}>
-                      Save Preferences
+                      Save preferences
                     </Button>
                   </div>
                 </Card>
@@ -530,55 +521,48 @@ export function EmployeesPage() {
                 <Card className="space-y-4">
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-2">
-                      <BadgeDollarSign size={16} className="text-[var(--accent)]" />
-                      <h2 className="text-sm font-semibold text-[var(--text)]">Latest Commission Snapshot</h2>
+                        <h2 className="text-base font-bold text-[var(--text)]">Latest commission</h2>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-[var(--text-tertiary)]">
                         {latestSnapshot ? latestSnapshot.snapshotDate : 'No snapshot yet'}
                       </span>
                       <Button size="sm" variant="secondary" icon={<Printer size={13} />} disabled={!latestSnapshot} onClick={printCommissionReport}>
-                        Print Report
+                        Print
                       </Button>
                     </div>
                   </div>
 
                   {latestSnapshot ? (
                     <>
-                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                      <div>
                         <MetricHero
-                          icon={<BadgeDollarSign size={17} />}
                           label="Commission"
                           value={formatMoney(latestSnapshot.commission)}
                           helper={`Opp ${latestSnapshot.commissionOpportunity ? formatMoney(latestSnapshot.commissionOpportunity) : '-'}`}
                         />
                         <MetricHero
-                          icon={<TrendingUp size={17} />}
                           label="Revenue"
                           value={formatMoney(latestSnapshot.revenue)}
                           helper={`${formatPercent(goalPercent(latestSnapshot.revenue, latestSnapshot.revenueGoal))} to goal`}
                         />
                         <MetricHero
-                          icon={<Target size={17} />}
                           label="Accessory"
                           value={formatMoney(latestSnapshot.accessories)}
                           helper={`${formatPercent(goalPercent(latestSnapshot.accessories, latestSnapshot.accessoryGoal))} to goal`}
                         />
                         <MetricHero
-                          icon={<Users size={17} />}
-                          label="Voice Lines"
+                          label="Voice lines"
                           value={String(latestSnapshot.voiceLines)}
                           helper={`${formatPercent(goalPercent(latestSnapshot.voiceLines, latestSnapshot.voiceLinesGoal))} to goal`}
                         />
                         <MetricHero
-                          icon={<Target size={17} />}
                           label="VAF"
                           value={formatMoney(latestSnapshot.vaf)}
                           helper={`${formatPercent(goalPercent(latestSnapshot.vaf, latestSnapshot.vafGoal))} to goal`}
                         />
                         <MetricHero
-                          icon={<CheckCircle2 size={17} />}
-                          label="Goals Hit"
+                          label="Goals hit"
                           value={`${snapshotGoalsHit}/${snapshotGoalCount.length || 5}`}
                           helper={latestSnapshot.notes ? latestSnapshot.notes : 'No snapshot notes'}
                         />
@@ -593,27 +577,27 @@ export function EmployeesPage() {
 
                 <Card className="space-y-3">
                   <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <h2 className="text-sm font-semibold text-[var(--text)]">Recent Sales</h2>
+                    <h2 className="text-base font-bold text-[var(--text)]">Recent sales</h2>
                     <div className="flex gap-2">
                       <Stat label="MTD Est. NR" value={formatMoney(monthNr)} />
                       <Stat label="Posted Sales" value={String(employeeSales.length)} />
                     </div>
                   </div>
                   {employeeSales.length === 0 ? (
-                    <p className="py-6 text-center text-xs text-[var(--text-tertiary)]">No posted Performance Update sales for this employee yet.</p>
+                    <p className="py-6 text-center text-xs text-[var(--text-tertiary)]">No posted sales yet.</p>
                   ) : (
                     <div className="space-y-2">
                       {employeeSales.slice(0, 12).map((sale) => (
                         <div key={sale.id} className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-semibold text-[var(--text)]">{formatMoney(sale.estimatedNetRevenue)}</div>
-                            <div className="text-[10px] uppercase text-[var(--text-tertiary)]">
+                            <div className="text-2xs first-letter:uppercase text-[var(--text-tertiary)]">
                               {sale.saleDate} · {sale.category} · Posted Update{sale.note ? ` · ${sale.note}` : ''}
                             </div>
                           </div>
                           <button
                             onClick={() => removeSale(sale.id)}
-                            className="rounded-md p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-red-400"
+                            className="rounded-md p-1.5 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"
                             title="Delete sale"
                           >
                             <Trash2 size={13} />

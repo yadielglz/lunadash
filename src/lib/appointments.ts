@@ -12,6 +12,13 @@ export const APPOINTMENT_BUCKETS: AppointmentBucket[] = [
   'Week 5',
 ]
 
+/** The tracker groups a month into five seven-day weeks, counted from the 1st. */
+export function appointmentWeekForDate(key: string): AppointmentBucket {
+  const day = Number(key.slice(8, 10)) || 1
+  const index = Math.min(4, Math.max(0, Math.ceil(day / 7) - 1))
+  return APPOINTMENT_BUCKETS[index]
+}
+
 export const APPOINTMENT_STORE_SHEETS: Record<string, string> = {
   '892E': 'Lakeside',
   '697D': 'Poinciana',

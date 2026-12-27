@@ -20,14 +20,14 @@ export function Card({
 }: CardProps) {
   const base = 'ui-card relative rounded-xl border transition-colors duration-150 overflow-hidden'
   const variants = {
-    default:  'bg-[var(--surface)] border-[var(--border)] shadow-[var(--shadow-card)]',
+    default:  'bg-[var(--surface)] border-[var(--border)]',
     elevated: 'bg-[var(--surface)] border-[var(--border-strong)] shadow-[var(--shadow-float)]',
-    glass:    'bg-[var(--surface)] border-[var(--border)] shadow-[var(--shadow-card)]',
+    glass:    'bg-[var(--surface)] border-[var(--border)]',
     subtle:   'bg-[var(--surface-2)] border-[var(--border)]',
-    accent:   'bg-[var(--surface)] border-[var(--accent)]/35 shadow-[var(--shadow-card)]',
+    accent:   'bg-[var(--surface)] border-accent/35 shadow-[var(--shadow-card)]',
   }
   const interactiveClass = interactive
-    ? 'cursor-pointer hover:border-[var(--border-strong)] hover:bg-[var(--surface-2)]/60 active:scale-[0.995]'
+    ? 'cursor-pointer hover:border-[var(--border-strong)] hover:bg-surface-2/60 active:scale-[0.995]'
     : ''
 
   return (

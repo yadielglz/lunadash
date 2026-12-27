@@ -1,9 +1,10 @@
 import { create } from 'zustand'
 import { dbInsertTask, dbUpdateTask, dbDeleteTask } from '../lib/supabase'
 import { currentStoreId } from './currentStoreId'
+import { localDateKey } from '../lib/utils'
 import { useSyncStore } from './syncStore'
 
-const today = () => new Date().toISOString().split('T')[0]
+const today = () => localDateKey()
 
 function trackTaskSync(action: string, operation: Promise<void>) {
   useSyncStore.getState().setSync('tasks', 'saving', action)

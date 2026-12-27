@@ -12,6 +12,13 @@ export type SessionTimeout = '2m' | '15m' | '1h' | '4h' | 'never'
 export type AccessMode = 'manager' | 'display' | 'admin'
 export type AccessRole = 'admin' | 'district_manager' | 'manager' | 'employee' | 'display'
 
+const THEME_BROWSER_COLOR: Record<Theme, string> = {
+  daylight: '#ffffff',
+  obsidian: '#111a2a',
+  magenta: '#1b1319',
+  slate: '#ffffff',
+}
+
 export const DARK_THEMES: Theme[] = ['obsidian', 'magenta']
 export const ALL_THEMES: Theme[] = ['obsidian', 'daylight', 'magenta', 'slate']
 
@@ -77,7 +84,7 @@ export function applyThemeToDocument(theme: Theme, uiScale: UiScale = '100') {
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]')
   if (metaTheme) {
-    metaTheme.setAttribute('content', isDarkTheme(theme) ? '#09090b' : '#fafafa')
+    metaTheme.setAttribute('content', THEME_BROWSER_COLOR[theme])
   }
 }
 
@@ -134,6 +141,7 @@ interface UiState {
   tempUnit: TempUnit
   timeFormat: TimeFormat
   uiScale: UiScale
+  railCollapsed: boolean
   sessionTimeout: SessionTimeout
   storeId: string
   accessMode: AccessMode
@@ -148,6 +156,7 @@ interface UiState {
   setSettingsSection: (section: string) => void
   setTheme: (theme: Theme) => void
   toggleTheme: () => void
+  toggleRail: () => void
   setTempUnit: (unit: TempUnit) => void
   toggleTempUnit: () => void
   setTimeFormat: (fmt: TimeFormat) => void
@@ -169,6 +178,7 @@ function persistedPreferences(persisted: unknown) {
     tempUnit: state?.tempUnit ?? 'F',
     timeFormat: state?.timeFormat ?? '12',
     uiScale: state?.uiScale === '120' ? '120' : '100',
+    railCollapsed: state?.railCollapsed === true,
     sessionTimeout: DEFAULT_SESSION_TIMEOUT,
     settingsSection: state?.settingsSection ?? 'general',
   } satisfies Partial<UiState>
@@ -182,6 +192,7 @@ export const useUiStore = create<UiState>()(
       tempUnit: 'F' as TempUnit,
       timeFormat: '12' as TimeFormat,
       uiScale: '100' as UiScale,
+      railCollapsed: false,
       sessionTimeout: DEFAULT_SESSION_TIMEOUT,
       storeId: '',
       accessMode: 'manager',
@@ -193,6 +204,7 @@ export const useUiStore = create<UiState>()(
       sessionExpiresAt: null,
       settingsSection: 'general',
       setTab: (tab) => set({ activeTab: tab }),
+      toggleRail: () => set((s) => ({ railCollapsed: !s.railCollapsed })),
       setSettingsSection: (section) => set({ settingsSection: section }),
       setTempUnit: (unit) => set({ tempUnit: unit }),
       toggleTempUnit: () => set((s) => ({ tempUnit: s.tempUnit === 'C' ? 'F' : 'C' })),
@@ -254,6 +266,7 @@ export const useUiStore = create<UiState>()(
         tempUnit: s.tempUnit,
         timeFormat: s.timeFormat,
         uiScale: s.uiScale,
+        railCollapsed: s.railCollapsed,
         activeTab: s.activeTab,
         settingsSection: s.settingsSection,
       }),

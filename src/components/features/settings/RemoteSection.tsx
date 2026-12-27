@@ -203,8 +203,8 @@ export function RemoteSection() {
   const lastSeenLabel = (enrollment: KioskEnrollment) => {
     if (!enrollment.last_seen_at) return { label: 'Never seen', tone: 'text-[var(--text-tertiary)]' }
     const ageMs = Date.now() - new Date(enrollment.last_seen_at).getTime()
-    if (ageMs < 30_000) return { label: 'Online now', tone: 'text-emerald-400' }
-    if (ageMs < 5 * 60_000) return { label: `Seen ${Math.max(1, Math.round(ageMs / 60_000))}m ago`, tone: 'text-amber-300' }
+    if (ageMs < 30_000) return { label: 'Online now', tone: 'text-[var(--status-good-text)]' }
+    if (ageMs < 5 * 60_000) return { label: `Seen ${Math.max(1, Math.round(ageMs / 60_000))}m ago`, tone: 'text-[var(--status-warn-text)]' }
     return { label: `Seen ${new Date(enrollment.last_seen_at).toLocaleString()}`, tone: 'text-[var(--text-tertiary)]' }
   }
 
@@ -251,7 +251,7 @@ export function RemoteSection() {
                   <div key={enrollment.id} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                       <div className="min-w-0">
-                        <p className="text-2xl font-black tracking-[0.18em] text-[var(--accent)]">{enrollment.pairing_code}</p>
+                        <p className="text-2xl font-black text-[var(--accent)]">{enrollment.pairing_code}</p>
                         <p className="mt-1 text-xs text-[var(--text-tertiary)]">
                           Started {new Date(enrollment.created_at).toLocaleTimeString()} · {enrollment.last_seen_at ? `Seen ${new Date(enrollment.last_seen_at).toLocaleTimeString()}` : 'Waiting for heartbeat'}
                         </p>
@@ -382,7 +382,7 @@ export function RemoteSection() {
           )}
         </div>
 
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-[var(--status-danger-text)]">{error}</p>}
       </div>
     </Section>
   )

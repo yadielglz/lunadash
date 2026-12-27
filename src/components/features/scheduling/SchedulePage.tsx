@@ -21,7 +21,7 @@ import { useDisplayStore } from '../../../store/displayStore'
 import { WEEKDAY_KEYS, WEEKDAY_LABELS, type StoreHours } from '../../../lib/storeHours'
 import { useScheduleExceptionsStore, type ScheduleExceptionType } from '../../../store/scheduleExceptionsStore'
 import { StorePickerButton } from '../../shared/StorePickerButton'
-import { formatShiftTime, hexToRgba, timeToMinutes } from '../../../lib/utils'
+import { formatShiftTime, hexToRgba, timeToMinutes, localDateKey } from '../../../lib/utils'
 
 const COLORS = ['#0078d4','#7c5ff5','#e74856','#16c60c','#f7630c','#00b7c3','#e3008c','#8764b8','#10893e']
 const DESKTOP_SCHEDULE_CAPTURE_WIDTH = 980
@@ -204,7 +204,7 @@ function EmployeeManagerModal({ open, onClose }: { open: boolean; onClose: () =>
                   <ArrowDown size={12} />
                 </button>
                 <button onClick={() => startEdit(emp.id)} className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-[var(--accent)]"><Edit2 size={12} /></button>
-                <button onClick={() => removeEmployee(emp.id)} className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-red-400"><Trash2 size={12} /></button>
+                <button onClick={() => removeEmployee(emp.id)} className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-[var(--status-danger-text)]"><Trash2 size={12} /></button>
               </div>
             </div>
           ))}
@@ -293,7 +293,7 @@ function StoreHoursModal({ open, onClose }: { open: boolean; onClose: () => void
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           {message && (
-            <span className={`text-xs ${saveState === 'error' ? 'text-red-400' : 'text-[var(--accent)]'}`}>
+            <span className={`text-xs ${saveState === 'error' ? 'text-[var(--status-danger-text)]' : 'text-[var(--accent)]'}`}>
               {message}
             </span>
           )}
@@ -450,7 +450,7 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
                   <button
                     key={color}
                     onClick={() => setEmployeeColor(color)}
-                    className={`h-7 w-7 rounded-full transition-transform ${employeeColor === color ? 'scale-110 ring-2 ring-[var(--accent)]/45' : 'hover:scale-105'}`}
+                    className={`h-7 w-7 rounded-full transition-transform ${employeeColor === color ? 'scale-110 ring-2 ring-accent/45' : 'hover:scale-105'}`}
                     style={{ background: color }}
                     aria-label={`Use employee color ${color}`}
                   />
@@ -476,7 +476,7 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
                   <button onClick={() => moveEmployee(index, -1)} disabled={index === 0} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)] disabled:opacity-30"><ArrowUp size={12} /></button>
                   <button onClick={() => moveEmployee(index, 1)} disabled={index === employees.length - 1} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)] disabled:opacity-30"><ArrowDown size={12} /></button>
                   <button onClick={() => startEditEmployee(employee.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)]"><Edit2 size={12} /></button>
-                  <button onClick={() => removeEmployee(employee.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-red-400"><Trash2 size={12} /></button>
+                  <button onClick={() => removeEmployee(employee.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"><Trash2 size={12} /></button>
                 </div>
               </div>
             ))}
@@ -510,7 +510,7 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
                   <button
                     key={color}
                     onClick={() => setBlockColor(color)}
-                    className={`h-7 w-7 rounded-full transition-transform ${blockColor === color ? 'scale-110 ring-2 ring-[var(--accent)]/45' : 'hover:scale-105'}`}
+                    className={`h-7 w-7 rounded-full transition-transform ${blockColor === color ? 'scale-110 ring-2 ring-accent/45' : 'hover:scale-105'}`}
                     style={{ background: color }}
                     aria-label={`Use block color ${color}`}
                   />
@@ -538,12 +538,12 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
                   <div className="truncate text-sm font-medium text-[var(--text)]">{block.name}</div>
                   <div className="text-xs text-[var(--text-tertiary)]">{block.startTime} - {block.endTime}{block.note ? ` · ${block.note}` : ''}</div>
                   {block.countsTowardCoverage === false && (
-                    <div className="mt-1 text-[10px] font-semibold uppercase text-[var(--status-warn-text)]">No coverage credit</div>
+                    <div className="mt-1 text-2xs font-semibold first-letter:uppercase text-[var(--status-warn-text)]">No coverage credit</div>
                   )}
                 </div>
                 <div className="flex gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
                   <button onClick={() => startEditBlock(block)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)]"><Edit2 size={12} /></button>
-                  <button onClick={() => removeBlock(block.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-red-400"><Trash2 size={12} /></button>
+                  <button onClick={() => removeBlock(block.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"><Trash2 size={12} /></button>
                 </div>
               </div>
             ))}
@@ -562,8 +562,8 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
   const { exceptions, addException, removeException } = useScheduleExceptionsStore()
   const [type, setType] = useState<ScheduleExceptionType>('call_out')
   const [employeeId, setEmployeeId] = useState('')
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0])
-  const [endDate, setEndDate] = useState(new Date().toISOString().split('T')[0])
+  const [date, setDate] = useState(localDateKey())
+  const [endDate, setEndDate] = useState(localDateKey())
   const [allDay, setAllDay] = useState(true)
   const [startTime, setStartTime] = useState('10:00')
   const [endTime, setEndTime] = useState('21:00')
@@ -572,7 +572,7 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
   useEffect(() => {
     if (!open) return
     setEmployeeId(employees[0]?.id ?? '')
-    const today = new Date().toISOString().split('T')[0]
+    const today = localDateKey()
     setDate(today)
     setEndDate(today)
     setAllDay(true)
@@ -707,20 +707,20 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
                 <div key={`${group.key}-${group.startDate}-${group.endDate}`} className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--text-secondary)]">
+                      <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-2xs font-semibold first-letter:uppercase text-[var(--text-secondary)]">
                         {EXCEPTION_LABELS[group.type]}
                       </span>
                       {isRange && (
-                        <span className="rounded-md border border-[var(--accent)]/20 bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-[var(--accent)]">
+                        <span className="rounded-md border border-accent/20 bg-accent/10 px-2 py-0.5 text-2xs font-semibold first-letter:uppercase text-[var(--accent)]">
                           {group.count} days
                         </span>
                       )}
                       <span className="text-xs font-medium text-[var(--text)]">{formatExceptionDateRange(group)}</span>
                       {employee && <span className="text-xs text-[var(--text-secondary)]">{employee.name}</span>}
                       {!group.startTime || !group.endTime ? (
-                        <span className="text-[10px] text-[var(--text-tertiary)]">All day</span>
+                        <span className="text-2xs text-[var(--text-tertiary)]">All day</span>
                       ) : (
-                        <span className="text-[10px] text-[var(--text-tertiary)]">{group.startTime}-{group.endTime}</span>
+                        <span className="text-2xs text-[var(--text-tertiary)]">{group.startTime}-{group.endTime}</span>
                       )}
                     </div>
                     {group.note && <p className="mt-1 text-xs text-[var(--text-tertiary)]">{group.note}</p>}
@@ -733,7 +733,7 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
                       if (!window.confirm(message)) return
                       group.ids.forEach(removeException)
                     }}
-                    className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-red-400"
+                    className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"
                     aria-label="Remove exception group"
                   >
                     <Trash2 size={13} />
@@ -882,12 +882,10 @@ function MobileScheduleWeek({
     <div className="operations-page mobile-schedule-page flex h-full flex-col overflow-y-auto bg-[var(--bg)] sm:hidden">
       <div className="bg-[var(--bg)]">
         <ModuleHeader
-          icon={<Calendar size={18} />}
-          eyebrow="Team coverage"
           title="Schedule"
           description={`${storeNumber ? `Store ${storeNumber} · ` : ''}${format(weekStart, 'MMM d')} - ${format(weekEnd, 'MMM d, yyyy')}`}
           meta={captureMessage ? (
-            <span className={captureMessage.includes('could not') ? 'text-red-400' : 'text-[var(--accent)]'}>{captureMessage}</span>
+            <span className={captureMessage.includes('could not') ? 'text-[var(--status-danger-text)]' : 'text-[var(--accent)]'}>{captureMessage}</span>
           ) : undefined}
           actions={storeId !== 'main' ? (
             <div className="flex items-center gap-2">
@@ -917,7 +915,6 @@ function MobileScheduleWeek({
               </Button>
             </div>
           ) : undefined}
-          persistActionsOnCollapse={storeId !== 'main'}
         >
           {storeId !== 'main' && (
             <div className="flex items-center gap-2" data-capture-exclude="true">
@@ -932,7 +929,7 @@ function MobileScheduleWeek({
                 onClick={() => setWeekOffset(0)}
                 className={`h-8 flex-1 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   weekOffset === 0
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                    ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]'
                     : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -942,7 +939,7 @@ function MobileScheduleWeek({
                 onClick={() => setWeekOffset(1)}
                 className={`h-8 flex-1 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   weekOffset === 1
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                    ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]'
                     : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]'
                 }`}
               >
@@ -983,7 +980,7 @@ function MobileScheduleWeek({
                 </div>
               </div>
 
-              <div className="mt-4 grid border border-slate-200" style={{ gridTemplateColumns: '210px repeat(7, minmax(110px, 1fr))' }}>
+              <div className="mt-4 grid border border-slate-200" style={{ gridTemplateColumns: '210px repeat(7, minmax(0, 1fr))' }}>
                 <div className="bg-slate-100 px-3 py-2 text-xs font-bold uppercase tracking-wide text-slate-600">Team</div>
                 {days.map((day) => (
                   <div key={day.toISOString()} className="border-l border-slate-200 bg-slate-100 px-3 py-2 text-center">
@@ -1016,10 +1013,19 @@ function MobileScheduleWeek({
                       {days.map((day) => {
                         const date = dayKey(day)
                         const dayShifts = employeeShifts.filter((shift) => shift.date === date)
+                        const dayAbsence = weekExceptions.find((exception) => (
+                          exception.employeeId === employee.id
+                          && exception.date === date
+                          && (exception.type === 'pto' || exception.type === 'sick')
+                        ))
 
                         return (
                           <div key={`${employee.id}-${date}`} className={`${compactSchedule ? 'min-h-[64px] p-1.5' : 'min-h-[86px] p-2'} border-l border-t border-slate-200`}>
-                            {dayShifts.length === 0 ? (
+                            {dayAbsence ? (
+                              <div className="rounded-md border border-slate-300 bg-slate-50 px-2 py-1.5">
+                                <div className="text-xs font-bold text-slate-950">{dayAbsence.type === 'sick' ? 'Sick leave' : 'Time off'}</div>
+                              </div>
+                            ) : dayShifts.length === 0 ? (
                               <div className="flex h-full items-center justify-center text-xs font-medium text-slate-300">Off</div>
                             ) : (
                               <div className="space-y-1.5">
@@ -1079,7 +1085,7 @@ function MobileScheduleWeek({
           {storeId !== 'main' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
-                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Week Coverage</div>
+                <div className="text-xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">Week Coverage</div>
                 <div className="text-xs tabular-nums text-[var(--text-secondary)]">{weekShifts.length} shift{weekShifts.length === 1 ? '' : 's'}</div>
               </div>
 
@@ -1100,7 +1106,7 @@ function MobileScheduleWeek({
                       </div>
                       <div className="flex items-center gap-2">
                         {isCurrentDay && (
-                          <span className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">
+                          <span className="rounded-md border border-accent/25 bg-accent/10 px-2 py-1 text-2xs font-semibold first-letter:uppercase text-[var(--accent)]">
                             Today
                           </span>
                         )}
@@ -1127,7 +1133,7 @@ function MobileScheduleWeek({
                               </div>
                               <div className="flex flex-shrink-0 items-center gap-1">
                                 {onNow && (
-                                  <span className="rounded-md border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-1 text-[10px] font-semibold uppercase text-[var(--accent)]">
+                                  <span className="rounded-md border border-accent/25 bg-accent/10 px-2 py-1 text-2xs font-semibold first-letter:uppercase text-[var(--accent)]">
                                     On now
                                   </span>
                                 )}
@@ -1259,11 +1265,9 @@ export function SchedulePage() {
     />
     <div className="operations-page schedule-page hidden h-full flex-col sm:flex">
       <ModuleHeader
-        icon={<Calendar size={18} />}
-        eyebrow="Team coverage"
         title="Schedule"
         description={storeId === 'main' ? 'Choose a store to review and edit its schedule.' : 'Plan weekly coverage, manage exceptions, and keep the team aligned.'}
-        meta={<span>{storeId === 'main' ? 'No store selected' : `${employees.length} employees · ${shifts.length} shifts total`}</span>}
+        meta={<span>{storeId === 'main' ? 'No store selected' : `${employees.length} ${employees.length === 1 ? 'person' : 'people'}`}</span>}
         actions={
         <div className="schedule-header-actions flex flex-wrap items-center justify-end gap-2">
           <div className="relative flex-shrink-0">
@@ -1309,7 +1313,7 @@ export function SchedulePage() {
             </div>
           )}
           {saveMessage && (
-            <span className={`hidden md:inline text-xs ${saveState === 'error' ? 'text-red-400' : 'text-[var(--accent)]'}`}>
+            <span className={`hidden md:inline text-xs ${saveState === 'error' ? 'text-[var(--status-danger-text)]' : 'text-[var(--accent)]'}`}>
               {saveMessage}
             </span>
           )}
@@ -1340,7 +1344,7 @@ export function SchedulePage() {
                 onClick={() => setView(v)}
                 aria-pressed={view === v}
                 className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors ${
-                  view === v ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)]'
+                  view === v ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)]'
                 }`}
               >
                 {v === 'weekly' ? <><LayoutGrid size={12} /> Week</> : <><Calendar size={12} /> Month</>}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { endOfMonth, endOfWeek, format, startOfMonth, startOfWeek } from 'date-fns'
-import { BarChart3, CalendarDays, Edit3, FilePlus2, LayoutDashboard, Plus, RefreshCw, Trash2, UploadCloud, X } from 'lucide-react'
+import { CalendarDays, Edit3, FilePlus2, LayoutDashboard, Plus, RefreshCw, Trash2, UploadCloud, X } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Input, Select, Textarea } from '../../ui/Input'
@@ -329,8 +329,6 @@ export function NRTrackingPage() {
   return (
     <PageFrame width="full">
       <ModuleHeader
-        icon={<BarChart3 size={20} />}
-        eyebrow="Sales production"
         title="Sales Tracker"
         description="Build complete multi-item transactions, review combined production, then publish the whole sale to LunaDash or Google Source."
         actions={
@@ -348,14 +346,14 @@ export function NRTrackingPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold text-[var(--text)]">{entries.some((entry) => entry.id === draft.id) ? 'Edit sale item' : 'New customer sale'}</h2>
-              <p className="mt-1 text-xs text-[var(--text-tertiary)]">Build the complete basket before publishing. Current item NR: <span className="font-semibold text-emerald-500">{formatMoney(draftNr)}</span></p>
+              <p className="mt-1 text-xs text-[var(--text-tertiary)]">Build the complete basket before publishing. Current item NR: <span className="font-semibold text-[var(--status-good-text)]">{formatMoney(draftNr)}</span></p>
             </div>
             <Button size="icon" variant="ghost" aria-label="Close entry form" onClick={() => { setDraft(null); if (pending) clearPending() }}><X size={16} /></Button>
           </div>
           {!entries.some((entry) => entry.id === draft.id) && <WorkflowSteps className="mt-4" steps={['Sale details', 'Add items', 'Review & save']} current={saleItems.length > 0 ? 2 : draft.planId ? 1 : 0} />}
           <div className="mt-4 flex items-center gap-2 border-b border-[var(--border)] pb-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-white">1</span>
-            <div><div className="text-sm font-semibold text-[var(--text)]">Sale details & next item</div><div className="text-[11px] text-[var(--text-tertiary)]">Choose the product, quantity, employee, and transaction details.</div></div>
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-2xs font-bold text-white">1</span>
+            <div><div className="text-sm font-semibold text-[var(--text)]">Sale details & next item</div><div className="text-2xs text-[var(--text-tertiary)]">Choose the product, quantity, employee, and transaction details.</div></div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Select label="Product family" value={draft.productCategory} onChange={(event) => changeDraftProductCategory(event.target.value as ProductCategory)}>
@@ -397,8 +395,8 @@ export function NRTrackingPage() {
             <div className="sm:col-span-2"><Textarea label="Notes (optional)" rows={1} value={draft.notes} onChange={(event) => setDraft((current) => current ? { ...current, notes: event.target.value } : null)} /></div>
           </div>
           {saleItems.length > 0 && <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--text)]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-[11px] font-bold text-white">2</span>Sale basket ({saleItems.length} {saleItems.length === 1 ? 'item' : 'items'})</div>
-            <div className="space-y-2">{saleItems.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-md bg-[var(--surface)] px-3 py-2 text-xs"><span><strong>{item.planName}</strong> · {PRODUCT_CATEGORY_LABELS[item.productCategory]} × {item.lineCount}</span><span className="flex items-center gap-2 tabular-nums">{formatMoney(item.nr)} NR <button type="button" className="text-red-400" onClick={() => setSaleItems((items) => items.filter((row) => row.id !== item.id))}><X size={13} /></button></span></div>)}</div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--text)]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-2xs font-bold text-white">2</span>Sale basket ({saleItems.length} {saleItems.length === 1 ? 'item' : 'items'})</div>
+            <div className="space-y-2">{saleItems.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-md bg-[var(--surface)] px-3 py-2 text-xs"><span><strong>{item.planName}</strong> · {PRODUCT_CATEGORY_LABELS[item.productCategory]} × {item.lineCount}</span><span className="flex items-center gap-2 tabular-nums">{formatMoney(item.nr)} NR <button type="button" className="text-[var(--status-danger-text)]" onClick={() => setSaleItems((items) => items.filter((row) => row.id !== item.id))}><X size={13} /></button></span></div>)}</div>
             <SaleTotals entries={saleItems} accessoryRevenue={Number(draft.accessoryRevenue || 0)} compact />
           </div>}
           <div className="mt-4 flex justify-end gap-2">
@@ -447,7 +445,7 @@ export function NRTrackingPage() {
 }
 
 function SummaryCard({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
-  return <Card className={accent ? 'border-emerald-500/25 bg-emerald-500/10' : ''}><div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{label}</div><div className={`mt-2 text-xl font-bold tabular-nums ${accent ? 'text-emerald-500' : 'text-[var(--text)]'}`}>{value}</div></Card>
+  return <Card className={accent ? 'border-[var(--status-good-border)] bg-[var(--status-good-bg)]' : ''}><div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div><div className={`mt-2 text-xl font-bold tabular-nums ${accent ? 'text-[var(--status-good-text)]' : 'text-[var(--text)]'}`}>{value}</div></Card>
 }
 
 function SaleTotals({ entries, accessoryRevenue, compact = false }: { entries: NRTrackingEntry[]; accessoryRevenue?: number; compact?: boolean }) {
@@ -463,7 +461,7 @@ function SaleTotals({ entries, accessoryRevenue, compact = false }: { entries: N
 }
 
 function SaleMetric({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
-  return <div className="rounded-lg bg-[var(--surface)] px-3 py-2"><div className="text-[9px] font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">{label}</div><div className={`mt-1 font-bold tabular-nums ${accent ? 'text-emerald-500' : 'text-[var(--text)]'}`}>{value}</div></div>
+  return <div className="rounded-lg bg-[var(--surface)] px-3 py-2"><div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div><div className={`mt-1 font-bold tabular-nums ${accent ? 'text-[var(--status-good-text)]' : 'text-[var(--text)]'}`}>{value}</div></div>
 }
 
 type SalePreviewCardProps = {
@@ -488,7 +486,7 @@ function SalePreviewCard({ entries, canPushSource, pushingId, onDashboard, onSou
       <div>
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold text-[var(--text)]">Sale · {lead.saleDate}</h3>
-          <span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${sourcePublished ? 'bg-emerald-500/10 text-emerald-500' : dashboardPublished ? 'bg-sky-500/10 text-sky-500' : 'bg-amber-500/10 text-amber-500'}`}>{status}</span>
+          <span className={`rounded-full px-2 py-1 text-2xs font-semibold ${sourcePublished ? 'bg-[var(--status-good-bg)] text-[var(--status-good-text)]' : dashboardPublished ? 'bg-[var(--status-info-bg)] text-[var(--status-info-text)]' : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'}`}>{status}</span>
         </div>
         <p className="mt-1 text-xs text-[var(--text-tertiary)]">{lead.employeeName || 'Unassigned employee'} · {entries.length} {entries.length === 1 ? 'item' : 'items'} · {units} {units === 1 ? 'unit' : 'units'}{lead.notes ? ` · ${lead.notes}` : ''}</p>
       </div>
@@ -502,11 +500,11 @@ function SalePreviewCard({ entries, canPushSource, pushingId, onDashboard, onSou
       {entries.map((entry) => <div key={entry.id} className="grid gap-2 px-3 py-3 text-xs sm:grid-cols-[minmax(0,1fr)_auto_auto_auto] sm:items-center">
         <div className="min-w-0"><div className="truncate font-semibold text-[var(--text)]">{entry.planName}</div><div className="mt-0.5 text-[var(--text-tertiary)]">{PRODUCT_CATEGORY_LABELS[entry.productCategory]} · {entry.saleType === 'add-a-line' ? 'Add-a-line' : entry.saleType === 'new-account' ? 'New plan' : 'Product'} · Qty {entry.lineCount}</div></div>
         <div className="tabular-nums text-[var(--text-secondary)]"><span className="text-[var(--text-tertiary)]">MRC </span>{formatMoney(entry.mrc)}</div>
-        <div className="font-semibold tabular-nums text-emerald-500"><span className="font-normal text-[var(--text-tertiary)]">NR </span>{formatMoney(entry.nr)}</div>
-        {!sourcePublished ? <Button size="sm" variant="ghost" icon={<Edit3 size={13} />} onClick={() => onEdit(entry)}>Edit</Button> : <span className="text-[10px] text-[var(--text-tertiary)]">Locked</span>}
+        <div className="font-semibold tabular-nums text-[var(--status-good-text)]"><span className="font-normal text-[var(--text-tertiary)]">NR </span>{formatMoney(entry.nr)}</div>
+        {!sourcePublished ? <Button size="sm" variant="ghost" icon={<Edit3 size={13} />} onClick={() => onEdit(entry)}>Edit</Button> : <span className="text-2xs text-[var(--text-tertiary)]">Locked</span>}
       </div>)}
     </div>
     <SaleTotals entries={entries} />
-    {sourcePublished && <p className="mt-3 text-[10px] text-[var(--text-tertiary)]">This sale is locked because its totals have already been added to Google Source.</p>}
+    {sourcePublished && <p className="mt-3 text-2xs text-[var(--text-tertiary)]">This sale is locked because its totals have already been added to Google Source.</p>}
   </Card>
 }

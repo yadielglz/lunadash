@@ -22,7 +22,7 @@ import { Card } from '../../ui/Card'
 import { Badge } from '../../ui/Badge'
 import { Input, Select, Textarea } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
-import { ModuleHeader, ModuleSkeleton } from '../../ui/ModulePrimitives'
+import { ModuleHeader, ModuleSkeleton, SegmentedControl, ToggleChip } from '../../ui/ModulePrimitives'
 import { useUiStore } from '../../../store/uiStore'
 import { useDisplayStore } from '../../../store/displayStore'
 import { cn } from '../../../lib/utils'
@@ -278,8 +278,6 @@ export function DevicesPage() {
     return (
       <div className="tool-suite devices-tool-page flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
         <ModuleHeader
-          icon={<Smartphone size={20} className="text-[var(--accent)]" />}
-          eyebrow="Store Fleet & Inventory"
           title="Staff Equipment"
           description="REMO employee tablets and Mobi payment terminals."
           actions={<Button size="sm" variant="outline" onClick={() => setShowStaffEquipment(false)}>Demo Devices</Button>}
@@ -292,31 +290,29 @@ export function DevicesPage() {
   return (
     <div className="tool-suite devices-tool-page flex h-full flex-col bg-[var(--bg)]">
       <ModuleHeader
-        icon={<Smartphone size={20} className="text-[var(--accent)]" />}
-        eyebrow="Store Fleet & Inventory"
-        title="Demo Device Management"
+        title="Demo devices"
         description="Verify live floor demo units, audit IMEIs, track activation health, and sync with live Google Sheets."
         meta={
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone="accent" variant="glass">{floorDevices.length} On Floor</Badge>
-            <Badge tone="success" variant="glass">{activeCount} Activated</Badge>
+            <Badge tone="accent" variant="glass">{floorDevices.length} on floor</Badge>
+            <Badge tone="success" variant="glass">{activeCount} activated</Badge>
             <Badge
               tone={floorDevices.length === 0 ? 'neutral' : verifiedCount === floorDevices.length ? 'success' : 'warning'}
               variant="glass"
             >
-              {verifiedCount}/{floorDevices.length} Audited This Month
+              {verifiedCount}/{floorDevices.length} audited this month
             </Badge>
             {inactivePoolDevices.length > 0 && (
-              <Badge tone="neutral" variant="glass">{inactivePoolDevices.length} Inactive Pool</Badge>
+              <Badge tone="neutral" variant="glass">{inactivePoolDevices.length} inactive</Badge>
             )}
             {offloadedDevices.length > 0 && (
-              <Badge tone="neutral" variant="glass">{offloadedDevices.length} In History</Badge>
+              <Badge tone="neutral" variant="glass">{offloadedDevices.length} in history</Badge>
             )}
           </div>
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="outline" onClick={() => setShowStaffEquipment(true)}>Staff Equipment</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowStaffEquipment(true)}>Staff equipment</Button>
             <Button
               size="sm"
               variant="ghost"
@@ -342,7 +338,7 @@ export function DevicesPage() {
               onClick={runBarcodeLabels}
               disabled={loading || devices.length === 0}
             >
-              Barcode Labels
+              Barcode labels
             </Button>
             <Button
               size="sm"
@@ -350,7 +346,7 @@ export function DevicesPage() {
               icon={<ExternalLink size={14} />}
               onClick={() => window.open(DEMO_SHEET_URL, '_blank', 'noopener,noreferrer')}
             >
-              Google Sheet
+              Google sheet
             </Button>
           </div>
         }
@@ -376,80 +372,34 @@ export function DevicesPage() {
         <div className="dual-pane-master space-y-4">
           {/* Top Quick Filters and Search */}
           <div className="space-y-3">
-            <div className="relative w-full">
-              <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] pointer-events-none" />
+            <div>
               <Input
+                aria-label="Search devices"
+                icon={<Search size={16} />}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search phone number, brand, model, IMEI, or notes…"
-                className="pl-10"
+                placeholder="Phone number, model, IMEI or notes"
               />
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(['all', 'apple', 'samsung', 'google', 'motorola', 'other'] as BrandFilter[]).map((brand) => (
-                  <button
-                    key={brand}
-                    onClick={() => setBrandFilter(brand)}
-                    className={cn(
-                      'px-3 py-1 text-xs font-medium rounded-full capitalize transition-all duration-200 border',
-                      brandFilter === brand
-                        ? 'bg-[var(--accent)] border-[var(--accent)] text-white shadow-sm'
-                        : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text)] hover:border-[var(--border-strong)]'
-                    )}
-                  >
-                    {brand}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  onClick={() => setStatusFilter('floor')}
-                  className={cn(
-                    'px-2.5 py-1 text-xs rounded-lg font-medium transition-colors border',
-                    statusFilter === 'floor'
-                      ? 'bg-[var(--surface-3)] border-[var(--border-strong)] text-[var(--text)]'
-                      : 'border-transparent text-[var(--text-tertiary)] hover:text-[var(--text)]'
-                  )}
-                >
-                  Floor ({floorDevices.length})
-                </button>
-                <button
-                  onClick={() => setStatusFilter('unverified')}
-                  className={cn(
-                    'px-2.5 py-1 text-xs rounded-lg font-medium transition-colors border',
-                    statusFilter === 'unverified'
-                      ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
-                      : 'border-transparent text-[var(--text-tertiary)] hover:text-amber-400'
-                  )}
-                >
-                  Needs Audit ({floorDevices.length - verifiedCount})
-                </button>
-                <button
-                  onClick={() => setStatusFilter('inactive')}
-                  className={cn(
-                    'px-2.5 py-1 text-xs rounded-lg font-medium transition-colors border',
-                    statusFilter === 'inactive'
-                      ? 'bg-slate-500/20 border-slate-500/40 text-slate-300'
-                      : 'border-transparent text-[var(--text-tertiary)] hover:text-[var(--text)]'
-                  )}
-                >
-                  Inactive Pool ({inactivePoolDevices.length})
-                </button>
-                <button
-                  onClick={() => setStatusFilter('offloaded')}
-                  className={cn(
-                    'px-2.5 py-1 text-xs rounded-lg font-medium transition-colors border',
-                    statusFilter === 'offloaded'
-                      ? 'bg-slate-500/20 border-slate-500/40 text-slate-300'
-                      : 'border-transparent text-[var(--text-tertiary)] hover:text-[var(--text)]'
-                  )}
-                >
-                  History ({offloadedDevices.length})
-                </button>
-              </div>
+            <SegmentedControl
+              label="Device status"
+              className="w-fit"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'floor', label: 'Floor', count: floorDevices.length },
+                { value: 'unverified', label: 'Needs audit', count: floorDevices.length - verifiedCount },
+                { value: 'inactive', label: 'Inactive', count: inactivePoolDevices.length },
+                { value: 'offloaded', label: 'History', count: offloadedDevices.length },
+              ]}
+            />
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Brand">
+              {(['all', 'apple', 'samsung', 'google', 'motorola', 'other'] as BrandFilter[]).map((brand) => (
+                <ToggleChip key={brand} active={brandFilter === brand} onClick={() => setBrandFilter(brand)}>
+                  <span className="capitalize">{brand === 'all' ? 'All brands' : brand}</span>
+                </ToggleChip>
+              ))}
             </div>
           </div>
 
@@ -485,7 +435,7 @@ export function DevicesPage() {
                     className={cn(
                       'p-4 cursor-pointer transition-all duration-200',
                       isSelected
-                        ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/25 bg-[var(--surface-2)] shadow-[var(--shadow-float)]'
+                        ? 'border-[var(--accent)] ring-2 ring-accent/25 bg-[var(--surface-2)] shadow-[var(--shadow-float)]'
                         : 'hover:border-[var(--border-strong)]'
                     )}
                   >
@@ -494,10 +444,10 @@ export function DevicesPage() {
                         className={cn(
                           'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors',
                           offloaded || unassigned
-                            ? 'bg-slate-500/15 text-slate-400 border border-slate-500/25'
+                            ? 'bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)]'
                             : activated
-                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25'
-                              : 'bg-amber-500/15 text-amber-400 border border-amber-500/25'
+                              ? 'bg-[var(--status-good-bg)] text-[var(--status-good-text)] border border-[var(--status-good-border)]'
+                              : 'bg-[var(--status-warn-bg)] text-[var(--status-warn-text)] border border-[var(--status-warn-border)]'
                         )}
                       >
                         <Smartphone size={20} />
@@ -524,8 +474,8 @@ export function DevicesPage() {
                         <div className="mt-2.5 flex items-center justify-between text-xs text-[var(--text-tertiary)] border-t border-[var(--border)] pt-2">
                           <span>IMEI: …{device.imei ? device.imei.slice(-6) : '—'}</span>
                           <span className={cn(
-                            'text-[11px] font-medium',
-                            offloaded || unassigned ? 'text-slate-400' : checked ? 'text-emerald-400' : 'text-amber-400'
+                            'text-2xs font-medium',
+                            offloaded || unassigned ? 'text-[var(--text-secondary)]' : checked ? 'text-[var(--status-good-text)]' : 'text-[var(--status-warn-text)]'
                           )}>
                             {offloaded
                               ? 'Retained in history'
@@ -561,7 +511,7 @@ export function DevicesPage() {
               {/* Header Profile */}
               <div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">
+                  <span className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">
                     Device Inspection
                   </span>
                   <Badge
@@ -596,7 +546,7 @@ export function DevicesPage() {
                     </button>
                   )}
                   {copiedField === 'mdn' && (
-                    <span className="text-[10px] text-emerald-400 font-medium animate-fade-in">Copied!</span>
+                    <span className="text-2xs text-[var(--status-good-text)] font-medium animate-fade-in">Copied!</span>
                   )}
                 </div>
               </div>
@@ -606,24 +556,24 @@ export function DevicesPage() {
                 className={cn(
                   'rounded-2xl border p-4 backdrop-blur-md',
                   isOffloaded(selectedDevice) || isUnassigned(selectedDevice)
-                    ? 'border-slate-500/30 bg-slate-500/10 text-slate-300'
+                    ? 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]'
                     : checkedThisMonth(selectedDevice.lastChecked)
-                      ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                      : 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                      ? 'border-[var(--status-good-border)] bg-[var(--status-good-bg)] text-[var(--status-good-text)]'
+                      : 'border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] text-[var(--status-warn-text)]'
                 )}
               >
                 <div className="flex items-start gap-3">
                   {isOffloaded(selectedDevice) ? (
-                    <Archive size={20} className="text-slate-400 shrink-0 mt-0.5" />
+                    <Archive size={20} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
                   ) : isUnassigned(selectedDevice) ? (
-                    <Layers size={20} className="text-slate-400 shrink-0 mt-0.5" />
+                    <Layers size={20} className="text-[var(--text-secondary)] shrink-0 mt-0.5" />
                   ) : checkedThisMonth(selectedDevice.lastChecked) ? (
-                    <ShieldCheck size={20} className="text-emerald-400 shrink-0 mt-0.5" />
+                    <ShieldCheck size={20} className="text-[var(--status-good-text)] shrink-0 mt-0.5" />
                   ) : (
-                    <ShieldAlert size={20} className="text-amber-400 shrink-0 mt-0.5" />
+                    <ShieldAlert size={20} className="text-[var(--status-warn-text)] shrink-0 mt-0.5" />
                   )}
                   <div>
-                    <h4 className="text-xs font-bold uppercase tracking-wider">
+                    <h4 className="text-xs font-bold first-letter:uppercase">
                       {isOffloaded(selectedDevice)
                         ? 'Offloaded From Demo Floor'
                         : isUnassigned(selectedDevice)
@@ -647,7 +597,7 @@ export function DevicesPage() {
 
               {/* Specifications & Telemetry Card */}
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4 space-y-3">
-                <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">
+                <h4 className="text-xs font-semibold text-[var(--text-secondary)] first-letter:uppercase">
                   Line & Hardware Identifiers
                 </h4>
                 
@@ -690,10 +640,10 @@ export function DevicesPage() {
               {/* Scannable IMEI Barcode */}
               <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">
+                  <h4 className="text-xs font-semibold text-[var(--text-secondary)] first-letter:uppercase">
                     IMEI Barcode
                   </h4>
-                  <span className="text-[10px] text-[var(--text-tertiary)]">CODE 128</span>
+                  <span className="text-2xs text-[var(--text-tertiary)]">CODE 128</span>
                 </div>
                 <div className="mt-3 flex items-center justify-center rounded-xl bg-white px-3 py-3 text-[#111827]">
                   {isScannableImei(selectedDevice.imei) ? (
@@ -707,7 +657,7 @@ export function DevicesPage() {
               {/* Notes */}
               {selectedDevice.notes && (
                 <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                  <h4 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide mb-1.5">
+                  <h4 className="text-xs font-semibold text-[var(--text-secondary)] first-letter:uppercase mb-1.5">
                     Floor Notes
                   </h4>
                   <p className="text-xs text-[var(--text)] leading-relaxed italic">
@@ -858,14 +808,14 @@ export function DevicesPage() {
             )}
 
             {auditAction === 'restore' && (
-              <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-[var(--text-secondary)]">
-                <ArchiveRestore size={18} className="mt-0.5 shrink-0 text-emerald-400" />
+              <div className="flex items-start gap-3 rounded-2xl border border-[var(--status-good-border)] bg-[var(--status-good-bg)] p-4 text-xs text-[var(--text-secondary)]">
+                <ArchiveRestore size={18} className="mt-0.5 shrink-0 text-[var(--status-good-text)]" />
                 <span>This device will return to the active floor roster after the audit is saved.</span>
               </div>
             )}
 
             {error && (
-              <div className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-300" role="alert">
+              <div className="flex items-start gap-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3 py-2.5 text-xs font-medium text-[var(--status-danger-text)]" role="alert">
                 <AlertCircle size={16} className="mt-0.5 shrink-0" />
                 <span>{error}</span>
               </div>

@@ -23,27 +23,26 @@ export function Button({
   const base = [
     'ui-button inline-flex items-center justify-center gap-2 font-medium border',
     'transition-[background-color,border-color,color,transform] duration-150 select-none cursor-pointer',
-    'active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]/40 focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--bg)]',
-  ].join(' ')
+    'disabled:opacity-45 disabled:cursor-not-allowed disabled:pointer-events-none',
+      ].join(' ')
 
   const variants = {
     primary:   'bg-[var(--btn-primary-bg)] border-[var(--btn-primary-bg)] text-[var(--btn-primary-text)] hover:bg-[var(--btn-primary-hover)] hover:border-[var(--btn-primary-hover)]',
     secondary: 'bg-[var(--surface)] border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-2)] hover:border-[var(--border-strong)]',
     ghost:     'bg-transparent border-transparent text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]',
     danger:    'bg-[var(--status-danger-bg)] border-[var(--status-danger-border)] text-[var(--status-danger-text)] hover:brightness-95',
-    accent:    'bg-[var(--accent-light)] border-[var(--accent)]/30 text-[var(--accent)] hover:bg-[var(--accent)]/15',
+    accent:    'bg-[var(--accent-light)] border-accent/30 text-[var(--accent)] hover:bg-accent/15',
     tmobile:   'bg-[#E20074] border-[#E20074] text-white hover:bg-[#c40064] hover:border-[#c40064]',
     outline:   'bg-transparent border-[var(--border-strong)] text-[var(--text)] hover:bg-[var(--surface-2)]',
   }
 
   const sizes = {
-    xs:        'text-xs px-2.5 h-7 rounded-md',
-    sm:        'text-xs px-3 h-8 rounded-lg',
-    md:        'text-sm px-3.5 h-9 rounded-lg',
-    lg:        'text-sm px-5 h-11 rounded-xl font-semibold',
-    icon:      'text-sm h-9 w-9 p-0 rounded-lg',
-    'icon-sm': 'text-xs h-8 w-8 p-0 rounded-md',
+    xs:        'text-xs px-2.5 h-8 rounded-md',
+    sm:        'text-sm px-3 h-9 rounded-lg',
+    md:        'text-sm px-4 h-10 rounded-lg',
+    lg:        'text-base px-5 h-12 rounded-lg font-semibold',
+    icon:      'text-sm h-10 w-10 p-0 rounded-lg',
+    'icon-sm': 'text-xs h-9 w-9 p-0 rounded-lg',
   }
 
   return (

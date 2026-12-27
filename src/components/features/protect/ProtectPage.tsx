@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, RefreshCw, Search, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, RefreshCw, Search } from 'lucide-react'
 import { useDevices } from '../../../hooks/useDevices'
 import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Input'
@@ -76,15 +76,13 @@ export function ProtectPage() {
   return (
     <div className="tool-suite flex h-full flex-col bg-[var(--bg)]">
       <ModuleHeader
-        icon={<ShieldCheck size={18} />}
-        eyebrow="Protect catalog"
-        title="Protection Lookup"
+        title="Protection lookup"
         description="Find compatible protection products by brand, model, and protection type."
-        meta={<span>{isLoading ? 'Loading catalog…' : `${totalRows} catalog rows ready`}</span>}
+        meta={<span>{isLoading ? 'Loading catalog…' : `${totalRows} products in the catalog`}</span>}
         actions={<Button size="icon" variant="ghost" title="Refresh" icon={<RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />} onClick={() => refetch()}><span className="sr-only">Refresh</span></Button>}
       />
 
-      <div className="tool-content flex-1 overflow-y-auto p-4 sm:p-6">
+      <div className="tool-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
         <div className="mx-auto max-w-5xl space-y-4">
           <div className="flex items-center gap-2">
             {(brand || model || type) && <Button variant="ghost" icon={<ArrowLeft size={15} />} onClick={goBack}>Back</Button>}
@@ -96,7 +94,7 @@ export function ProtectPage() {
           </div>
 
           {isLoading ? <ModuleSkeleton rows={6} /> : isError ? (
-            <div className="rounded-lg border border-red-400/25 bg-red-400/10 p-5 text-sm text-red-300">Protect catalog could not be loaded.</div>
+            <div className="rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-5 text-sm text-[var(--status-danger-text)]">Protect catalog could not be loaded.</div>
           ) : step !== 'result' ? (
             <>
               <div className="relative">
@@ -105,7 +103,7 @@ export function ProtectPage() {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 {visibleChoices.map((choice) => (
-                  <button key={choice} onClick={() => choose(choice)} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--surface-2)]">
+                  <button key={choice} onClick={() => choose(choice)} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 text-left text-sm font-semibold text-[var(--text)] transition-colors hover:border-accent/50 hover:bg-[var(--surface-2)]">
                     {choice}
                   </button>
                 ))}
@@ -115,7 +113,7 @@ export function ProtectPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               {results.map((row, index) => (
                 <div key={index} className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-[var(--text-tertiary)]">Compatible product</div>
+                  <div className="text-xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">Compatible product</div>
                   <div className="mt-2 text-base font-semibold text-[var(--text)]">{value(row, columns.type)}</div>
                   {columns.upc && <div className="mt-3 text-sm text-[var(--text-secondary)]">UPC: <span className="font-mono text-[var(--text)]">{row[columns.upc] || '—'}</span></div>}
                   {columns.mdn && row[columns.mdn] && <div className="mt-1 text-sm text-[var(--text-secondary)]">MDN: <span className="font-mono text-[var(--text)]">{row[columns.mdn]}</span></div>}

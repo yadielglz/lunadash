@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { toPng } from 'html-to-image'
-import { AlertCircle, ArrowDown, ArrowUp, BarChart3, Camera, CheckCircle2, ChevronRight, Clock, Columns3, Copy, Filter, LocateFixed, MessageSquarePlus, Package, Pin, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react'
-import { Badge } from '../../ui/Badge'
+import { AlertCircle, ArrowDown, ArrowUp, Camera, Check, CheckCircle2, ChevronRight, Clock, Copy, LocateFixed, MessageSquarePlus, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { Button } from '../../ui/Button'
-import { Card } from '../../ui/Card'
-import { Input, Textarea } from '../../ui/Input'
+import { Input, Select, Textarea } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
-import { InlineNotice, ModuleHeader } from '../../ui/ModulePrimitives'
+import { GoalBar, InlineNotice, ModuleHeader, Panel, SegmentedControl, ToggleChip } from '../../ui/ModulePrimitives'
+import { CoreGoals, FactList, GoalMetric } from '../../shared/GoalMetric'
+import { paceColor, paceTextColor } from '../../../lib/pace'
+import { tint } from '../../../lib/utils'
 import { useUiStore } from '../../../store/uiStore'
 import { useDistrictCoachingStore } from '../../../store/districtCoachingStore'
 import { normalizeStoreId } from '../../../lib/storeIds'
 import {
+  formatDollars,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -27,8 +29,7 @@ import { CAPTURE_METRIC_LABELS, type CaptureMetric, useEodSettingsStore } from '
 type SortKey = 'overallScore' | 'goalGapScore' | 'netRevenue' | 'netRevenuePct' | 'accessoryRevenue' | 'accessoryPct' | 'totalPp' | 'ppPct' | 'traffic'
 type OptionalColumn = 'traffic' | 'postConv' | 'goals' | 'products'
 type ViewMode = 'today' | 'ranking' | 'compare'
-type SmartFilter = 'all' | 'behind' | 'overGoal' | 'top5' | 'needsAcc' | 'lowPp' | 'highTraffic' | 'goalGap'
-type PinnedMetric = 'overall' | 'netRevenuePct' | 'accessoryPct' | 'ppPct' | 'traffic' | 'goalGap'
+type SmartFilter = 'all' | 'behind' | 'overGoal' | 'top5' | 'needsAcc' | 'lowPp' | 'highTraffic'
 type RankedRow = PerformanceRow & {
   overallScore: number
   goalGapScore: number
@@ -41,8 +42,8 @@ type RankedRow = PerformanceRow & {
 }
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'overallScore', label: 'Overall' },
-  { key: 'goalGapScore', label: 'Goal Gap' },
+  { key: 'overallScore', label: 'overall' },
+  { key: 'goalGapScore', label: 'goal gap' },
   { key: 'netRevenue', label: 'Net Rev' },
   { key: 'netRevenuePct', label: 'NR %' },
   { key: 'accessoryRevenue', label: 'ACC' },
@@ -57,7 +58,6 @@ const MAIN_STORE_ID = 'main'
 const SORT_STORAGE_KEY = 'lunadash-performance-sort'
 const COLUMN_STORAGE_KEY = 'lunadash-performance-columns'
 const RANK_SNAPSHOT_KEY = 'lunadash-performance-rank-snapshot'
-const PINNED_METRICS_KEY = 'lunadash-performance-pinned-metrics'
 const STORE_NUMBERS_CAPTURE_SIZE = 720
 const DISTRICT_CAPTURE_FILENAME = 'district-outlook.png'
 const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
@@ -66,7 +66,6 @@ const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   goals: true,
   products: true,
 }
-const DEFAULT_PINNED_METRICS: PinnedMetric[] = ['overall', 'netRevenuePct', 'accessoryPct', 'ppPct']
 
 function isIosDevice() {
   if (typeof navigator === 'undefined') return false
@@ -111,30 +110,6 @@ function readStoredRankSnapshot() {
   } catch {
     return new Map<string, number>()
   }
-}
-
-function readStoredPinnedMetrics() {
-  if (typeof window === 'undefined') return DEFAULT_PINNED_METRICS
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(PINNED_METRICS_KEY) || 'null')
-    if (!Array.isArray(parsed)) return DEFAULT_PINNED_METRICS
-    return parsed.filter((metric): metric is PinnedMetric => (
-      metric === 'overall'
-      || metric === 'netRevenuePct'
-      || metric === 'accessoryPct'
-      || metric === 'ppPct'
-      || metric === 'traffic'
-      || metric === 'goalGap'
-    ))
-  } catch {
-    return DEFAULT_PINNED_METRICS
-  }
-}
-
-function metricColor(value: number, warning = 80) {
-  if (value >= 100) return '#27a46d'
-  if (value >= warning) return '#d28a22'
-  return '#d65353'
 }
 
 function formatCaptureMoney(value: number) {
@@ -191,132 +166,113 @@ function rankRows(rows: PerformanceRow[], previousRanks = new Map<string, number
   }))
 }
 
-function RankPill({ rank, tone = '#159bd7' }: { rank: number; tone?: string }) {
+function Movement({ value }: { value: number | null }) {
+  if (!value) return null
+  const up = value > 0
   return (
-    <span
-      className="district-rank-pill inline-flex h-7 min-w-7 items-center justify-center rounded-md border px-2 text-xs font-bold tabular-nums"
-      style={{ borderColor: `${tone}55`, background: `${tone}18`, color: tone }}
-    >
-      #{rank || '-'}
+    <span className={`inline-flex items-center text-xs font-medium tabular-nums ${up ? 'text-[var(--status-good-text)]' : 'text-[var(--status-danger-text)]'}`}>
+      {up ? <ArrowUp size={12} aria-label="Up" /> : <ArrowDown size={12} aria-label="Down" />}
+      {Math.abs(value)}
     </span>
   )
 }
 
-function MovementBadge({ movement }: { movement: number | null }) {
-  if (movement === null) {
-    return <span className="text-[10px] font-medium text-[var(--text-tertiary)]">new</span>
-  }
-  if (movement === 0) {
-    return <span className="text-[10px] font-medium text-[var(--text-tertiary)]">same</span>
-  }
-
-  const positive = movement > 0
-  return (
-    <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold ${positive ? 'text-[#27a46d]' : 'text-[#d65353]'}`}>
-      {positive ? <ArrowUp size={10} /> : <ArrowDown size={10} />}
-      {Math.abs(movement)}
-    </span>
-  )
+function Percent({ value, className = '' }: { value: number; className?: string }) {
+  return <span className={`font-semibold tabular-nums ${className}`} style={{ color: paceTextColor(value) }}>{formatPercent(value)}</span>
 }
 
-function GoalChip({ value }: { value: number }) {
-  const color = metricColor(value)
-  const label = value >= 100 ? 'Met' : value >= 80 ? 'Close' : 'Behind'
-
+/** Value over a goal bar, for one metric in the ranking table. */
+function ScoreCell({ value, goal, percent, rank }: { value: string; goal?: string; percent: number; rank: number }) {
   return (
-    <span
-      className="district-goal-chip inline-flex h-6 items-center rounded-md border px-2 text-[10px] font-semibold uppercase tabular-nums"
-      style={{ borderColor: `${color}45`, background: `${color}18`, color }}
-    >
-      {label} {formatPercent(value)}
-    </span>
-  )
-}
-
-function SummaryTile({ label, value, helper, tone }: { label: string; value: string; helper: string; tone?: string }) {
-  return (
-    <Card className="district-summary-tile min-h-[108px] p-4" style={{ borderTopColor: tone || 'var(--accent)' }}>
-      <div className="district-summary-label text-xs font-medium uppercase text-[var(--text-tertiary)]">{label}</div>
-      <div className="district-summary-value mt-2 text-2xl font-semibold text-[var(--text)] tabular-nums">{value}</div>
-      <div className="district-summary-helper mt-1.5 flex items-center gap-2 text-xs text-[var(--text-secondary)]">
-        {tone && <span className="h-2 w-2 rounded-full" style={{ background: tone }} />}
-        <span>{helper}</span>
+    <div className="min-w-[9rem]">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="font-medium text-[var(--text)]">{value}</span>
+        <Percent value={percent} />
       </div>
-    </Card>
-  )
-}
-
-function SkeletonDashboard() {
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <Card key={item} className="min-h-[92px] animate-pulse p-3">
-            <div className="h-3 w-20 rounded bg-[var(--surface-3)]" />
-            <div className="mt-3 h-7 w-28 rounded bg-[var(--surface-3)]" />
-            <div className="mt-3 h-3 w-36 rounded bg-[var(--surface-3)]" />
-          </Card>
-        ))}
+      <GoalBar percent={percent} className="my-1.5 h-1.5" />
+      <div className="flex justify-between text-xs text-[var(--text-tertiary)]">
+        <span>{goal ? `Goal ${goal}` : ''}</span>
+        <span>#{rank}</span>
       </div>
-      <Card noPadding className="overflow-hidden">
-        <div className="border-b border-[var(--border)] px-4 py-3">
-          <div className="h-4 w-32 animate-pulse rounded bg-[var(--surface-3)]" />
-        </div>
-        <div className="space-y-2 p-4">
-          {[0, 1, 2, 3, 4, 5].map((item) => (
-            <div key={item} className="h-12 animate-pulse rounded-md bg-[var(--surface-2)]" />
-          ))}
-        </div>
-      </Card>
     </div>
   )
 }
 
-function goalHelper(value: number) {
-  return value >= 100 ? 'Goal Met' : `${formatPercent(value)} to goal`
-}
-
-function SortButton({ option, active, direction, onClick }: {
-  option: { key: SortKey; label: string }
-  active: boolean
-  direction: 'asc' | 'desc'
-  onClick: () => void
-}) {
+function CompareBox({ checked, name, onToggle }: { checked: boolean; name: string; onToggle: () => void }) {
   return (
     <button
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors ${
-        active
-          ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
-          : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-      }`}
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={`Compare ${name}`}
+      title="Compare"
+      onClick={(event) => {
+        event.stopPropagation()
+        onToggle()
+      }}
+      onKeyDown={(event) => event.stopPropagation()}
+      className="-m-2 flex h-9 w-9 items-center justify-center"
     >
-      {option.label}
-      {active && (direction === 'desc' ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
+      <span className={`flex h-5 w-5 items-center justify-center rounded border-2 ${checked ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]' : 'border-[var(--border-strong)]'}`}>
+        {checked && <Check size={13} strokeWidth={3} />}
+      </span>
     </button>
   )
 }
 
-function MetricPanel({ label, value, helper, percent }: { label: string; value: string; helper?: string; percent?: number }) {
-  const color = percent === undefined ? undefined : metricColor(percent)
-
+function SortHeader({ sort, label, align = 'left', sortKey, direction, setSort }: {
+  sort: SortKey
+  label: string
+  align?: 'left' | 'right'
+  sortKey: SortKey
+  direction: 'asc' | 'desc'
+  setSort: (key: SortKey) => void
+}) {
+  const active = sortKey === sort
   return (
-    <div className="district-metric-panel rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-      <div className="text-xs font-medium uppercase text-[var(--text-tertiary)]">{label}</div>
-      <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--text)]">{value}</div>
-      {percent !== undefined ? (
-        <div className="mt-2">
-          <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
-            <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, background: color }} />
-          </div>
-          <div className="mt-1 text-xs tabular-nums" style={{ color }}>{formatPercent(percent)} to goal</div>
-        </div>
-      ) : helper && (
-        <div className="mt-1 text-xs text-[var(--text-secondary)]">{helper}</div>
-      )}
+    <th className={`px-3 py-1 font-medium ${align === 'right' ? 'text-right' : ''}`} aria-sort={active ? (direction === 'desc' ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" onClick={() => setSort(sort)} className={`inline-flex h-8 items-center gap-1 rounded hover:text-[var(--text)] ${active ? 'font-semibold text-[var(--text)]' : ''}`}>
+        {label}
+        {active && (direction === 'desc' ? <ArrowDown size={13} /> : <ArrowUp size={13} />)}
+      </button>
+    </th>
+  )
+}
+
+const COMPARE_ROWS: { label: string; render: (row: RankedRow) => ReactNode }[] = [
+  { label: 'Overall', render: (row) => <Percent value={row.overallScore} /> },
+  { label: 'Net revenue', render: (row) => <>{formatDollars(row.netRevenue)} <Percent value={row.netRevenuePct} className="ml-1.5" /></> },
+  { label: 'Accessories', render: (row) => <>{formatDollars(row.accessoryRevenue)} <Percent value={row.accessoryPct} className="ml-1.5" /></> },
+  { label: 'Total PP', render: (row) => <>{formatNumber(row.totalPp)} <Percent value={row.ppPct} className="ml-1.5" /></> },
+  { label: 'Traffic', render: (row) => formatNumber(row.traffic) },
+  { label: 'Post conversion', render: (row) => formatPercent(row.postConv) },
+]
+
+function SkeletonDashboard() {
+  return (
+    <div className="space-y-4" role="status" aria-label="Loading district results">
+      <div className="shimmer h-44 rounded-xl" />
+      <div className="shimmer h-[28rem] rounded-xl" />
     </div>
   )
 }
+
+const FILTERS: { key: SmartFilter; label: string }[] = [
+  { key: 'all', label: 'All stores' },
+  { key: 'behind', label: 'Behind goal' },
+  { key: 'overGoal', label: 'Every goal met' },
+  { key: 'top5', label: 'Top 5' },
+  { key: 'needsAcc', label: 'ACC under 80%' },
+  { key: 'lowPp', label: 'PP under 80%' },
+  { key: 'highTraffic', label: 'High traffic' },
+]
+
+const COLUMN_OPTIONS: { key: OptionalColumn; label: string }[] = [
+  { key: 'goals', label: 'Goals' },
+  { key: 'traffic', label: 'Traffic' },
+  { key: 'postConv', label: 'Post conversion' },
+  { key: 'products', label: 'Products' },
+]
 
 function CompactStoreNumbersCapture({
   row,
@@ -339,65 +295,60 @@ function CompactStoreNumbersCapture({
   const accLeft = row.accessoryGoal - row.accessoryRevenue
   const ppLeft = row.dortGoal - row.totalPp
   const primaryMetrics = [
-    ['Net Revenue', formatCaptureMoney(row.netRevenue), formatCaptureMoney(row.netRevenueGoal), row.netRevenuePct, netLeft],
+    ['Net revenue', formatCaptureMoney(row.netRevenue), formatCaptureMoney(row.netRevenueGoal), row.netRevenuePct, netLeft],
     ['Accessories', formatCaptureMoney(row.accessoryRevenue), formatCaptureMoney(row.accessoryGoal), row.accessoryPct, accLeft],
     ['Total PP', formatNumber(row.totalPp), formatNumber(row.dortGoal), row.ppPct, ppLeft],
   ] as const
   const detailMetrics = [
     ['Traffic', formatNumber(row.traffic), 'Store visits'],
-    ['Post Conv', formatPercent(row.postConv), 'Conversion'],
+    ['Post conv.', formatPercent(row.postConv), 'Conversion'],
     ['VL', formatNumber(row.vl), 'Voice lines'],
     ['BTS', formatNumber(row.bts), 'Products'],
     ['HSI', formatNumber(row.hsi), 'Internet'],
     ['VISA', formatNumber(row.visa), 'Cards'],
   ] as const
-  const goalTone = (value: number) => value >= 100 ? '#4ade80' : value >= 80 ? '#fbbf24' : '#fb7185'
   const districtDelta = districtAverage ? row.overallScore - districtAverage.overallScore : null
 
   return (
     <div
-      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden p-8 text-[#14213d]"
-      style={{ background: 'radial-gradient(circle at 96% 0%, rgba(14,165,233,0.13), transparent 32%), linear-gradient(145deg, #ffffff 0%, #f5f9fc 58%, #edf5fa 100%)' }}
+      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] p-8 text-[var(--text)]"
     >
-      <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full border border-white/5" />
-      <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full border border-white/5" />
 
       <div className="relative flex items-start justify-between gap-5">
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-[#55c8f4]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#55c8f4] shadow-[0_0_10px_#55c8f4]" />
-            Store Performance
+          <div className="flex items-center gap-2 text-[12px] font-bold text-[var(--accent)]">
+            Store results
           </div>
-          <div className="mt-2 truncate text-[30px] font-black tracking-[-0.03em]">{dealer?.nickname || row.store}</div>
-          <div className="mt-1 flex items-center gap-2 text-[10px] text-white/45">
-            <span className="rounded-md border border-[#55c8f4]/25 bg-[#55c8f4]/10 px-2 py-1 font-bold text-[#55c8f4]">{row.storeCode}</span>
+          <div className="mt-2 truncate font-display text-[32px] font-bold">{dealer?.nickname || row.store}</div>
+          <div className="mt-1 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-bold text-[var(--accent)]">{row.storeCode}</span>
             <span className="truncate">{dealer?.location || row.store}</span>
           </div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-3 text-right shadow-[0_14px_40px_rgba(0,0,0,0.16)]">
-          <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-white/35">Overall score</div>
-          <div className="mt-0.5 text-[28px] font-black tabular-nums tracking-[-0.04em]" style={{ color: goalTone(row.overallScore) }}>
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-right">
+          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Overall score</div>
+          <div className="mt-0.5 font-display text-[28px] font-bold tabular-nums" style={{ color: paceTextColor(row.overallScore) }}>
             {formatPercent(row.overallScore)}
           </div>
-          <div className="text-[9px] font-semibold text-white/45">District rank #{row.overallRank}</div>
+          <div className="text-[12px] font-semibold text-[var(--text-secondary)]">District rank #{row.overallRank}</div>
         </div>
       </div>
 
       <div className="relative mt-5 grid grid-cols-3 gap-3">
         {primaryMetrics.map(([label, value, goal, percent, left]) => (
-          <div key={label} className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.055] p-4 shadow-[0_16px_40px_rgba(0,0,0,0.16)]">
+          <div key={label} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[9px] font-bold uppercase tracking-[0.12em] text-white/40">{label}</div>
-              <div className="rounded-md px-1.5 py-0.5 text-[9px] font-black tabular-nums" style={{ color: goalTone(percent), background: `${goalTone(percent)}14` }}>
+              <div className="text-[12px] font-bold text-[var(--text-secondary)]">{label}</div>
+              <div className="rounded-md px-1.5 py-0.5 text-[12px] font-bold tabular-nums" style={{ color: paceTextColor(percent), background: tint(paceTextColor(percent), 10) }}>
                 {formatPercent(percent)}
               </div>
             </div>
-            <div className="mt-3 text-[25px] font-black tabular-nums tracking-[-0.04em]">{value}</div>
-            <div className="mt-0.5 text-[9px] text-white/35">Goal {goal}</div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, background: goalTone(percent) }} />
+            <div className="mt-3 font-display text-[26px] font-bold tabular-nums">{value}</div>
+            <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">Goal {goal}</div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
+              <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, background: paceColor(percent) }} />
             </div>
-            <div className="mt-2 text-[9px] font-semibold tabular-nums text-white/40">
+            <div className="mt-2 text-[12px] font-semibold tabular-nums text-[var(--text-secondary)]">
               {left <= 0
                 ? 'Goal cleared'
                 : `${label === 'Total PP' ? formatNumber(left) : formatCaptureMoney(left)} remaining`}
@@ -406,38 +357,38 @@ function CompactStoreNumbersCapture({
         ))}
       </div>
 
-      <div className="relative mt-4 grid grid-cols-6 overflow-hidden rounded-xl border border-white/10 bg-black/10">
+      <div className="relative mt-4 grid grid-cols-6 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
         {detailMetrics.map(([label, value, helper], index) => (
-          <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-white/[0.08]' : ''}`}>
-            <div className="text-[8px] font-bold uppercase tracking-[0.1em] text-white/35">{label}</div>
-            <div className="mt-1 text-[17px] font-black tabular-nums">{value}</div>
-            <div className="mt-0.5 text-[8px] text-white/25">{helper}</div>
+          <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-[var(--border)]' : ''}`}>
+            <div className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</div>
+            <div className="mt-1 text-[17px] font-bold tabular-nums">{value}</div>
+            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{helper}</div>
           </div>
         ))}
       </div>
 
       <div className="relative mt-4 grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.06] px-4 py-3">
-          <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-emerald-200/50">Strongest</div>
-          <div className="mt-1 text-xl font-black text-emerald-300">{strongest[0]}</div>
-          <div className="text-[9px] text-white/45">{formatPercent(strongest[1])} to goal</div>
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Strongest</div>
+          <div className="mt-1 text-xl font-bold text-[var(--status-good-text)]">{strongest[0]}</div>
+          <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(strongest[1])} to goal</div>
         </div>
-        <div className="rounded-xl border border-amber-300/15 bg-amber-300/[0.06] px-4 py-3">
-          <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-amber-200/50">Opportunity</div>
-          <div className="mt-1 text-xl font-black text-amber-300">{weakest[0]}</div>
-          <div className="text-[9px] text-white/45">{formatPercent(weakest[1])} to goal</div>
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Opportunity</div>
+          <div className="mt-1 text-xl font-bold text-[var(--status-warn-text)]">{weakest[0]}</div>
+          <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(weakest[1])} to goal</div>
         </div>
-        <div className="rounded-xl border border-[#55c8f4]/15 bg-[#55c8f4]/[0.06] px-4 py-3">
-          <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-[#55c8f4]/60">Vs district</div>
-          <div className="mt-1 text-xl font-black tabular-nums text-[#55c8f4]">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Vs district</div>
+          <div className="mt-1 text-xl font-bold tabular-nums text-[var(--accent)]">
             {districtDelta === null ? '-' : `${districtDelta >= 0 ? '+' : ''}${formatPercent(districtDelta)}`}
           </div>
-          <div className="text-[9px] text-white/45">blended overall score</div>
+          <div className="text-[12px] text-[var(--text-secondary)]">blended overall score</div>
         </div>
       </div>
 
-      <div className="relative mt-auto flex items-center justify-between border-t border-white/[0.07] pt-3 text-[8px] font-semibold uppercase tracking-[0.14em] text-white/25">
-        <span>LunaDash · Store Intelligence</span>
+      <div className="relative mt-auto flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px] font-semibold text-[var(--text-secondary)]">
+        <span>LunaDash</span>
         <span>Source refreshed {updated || 'just now'}</span>
       </div>
     </div>
@@ -479,86 +430,79 @@ function DistrictNumbersCapture({
     visa: formatNumber(total.visa),
   }
   const actuals = captureMetrics.map((metric) => [CAPTURE_METRIC_LABELS[metric], actualValue[metric]] as const)
-  const goalTone = (value: number) => value >= 100 ? '#4ade80' : value >= 80 ? '#fbbf24' : '#fb7185'
 
   return (
     <div
-      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden p-8 text-[#14213d]"
-      style={{ background: 'radial-gradient(circle at 96% 0%, rgba(14,165,233,0.13), transparent 32%), linear-gradient(145deg, #ffffff 0%, #f5f9fc 58%, #edf5fa 100%)' }}
+      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] p-7 text-[var(--text)]"
     >
-      <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full border border-white/5" />
-      <div className="pointer-events-none absolute -right-8 -top-8 h-36 w-36 rounded-full border border-white/5" />
 
       <div className="relative flex items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-[#55c8f4]">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#55c8f4] shadow-[0_0_10px_#55c8f4]" />
-            Luna Wireless Performance
+          <div className="flex items-center gap-2 text-[12px] font-bold text-[var(--accent)]">
+            Luna Wireless
           </div>
-          <div className="mt-2 text-[30px] font-black tracking-[-0.03em]">District Outlook</div>
-          <div className="mt-0.5 text-xs text-white/50">Top performers and live district pace</div>
+          <div className="mt-2 font-display text-[32px] font-bold">District Outlook</div>
+          <div className="mt-0.5 text-xs text-[var(--text-secondary)]">Top stores and district pace</div>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 text-right backdrop-blur-sm">
-          <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-white/40">Source refreshed</div>
-          <div className="mt-1 text-[11px] font-semibold text-white/80">{updated || 'just now'}</div>
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-right">
+          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Source refreshed</div>
+          <div className="mt-1 text-[11px] font-semibold text-[var(--text)]">{updated || 'just now'}</div>
         </div>
       </div>
 
       {showTotals && actuals.length > 0 && (
         <div
-          className="relative mt-5 grid overflow-hidden rounded-xl border border-white/10 bg-white/[0.055] shadow-[0_14px_40px_rgba(0,0,0,0.18)]"
+          className="relative mt-4 grid overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
           style={{ gridTemplateColumns: `repeat(${actuals.length}, minmax(0, 1fr))` }}
         >
           {actuals.map(([label, value], index) => (
-            <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-white/10' : ''}`}>
-              <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-white/40">{label}</div>
-              <div className="mt-1 text-[15px] font-black tabular-nums tracking-[-0.02em] text-white">{value}</div>
+            <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-[var(--border)]' : ''}`}>
+              <div className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</div>
+              <div className="mt-1 text-[15px] font-bold tabular-nums text-[var(--text)]">{value}</div>
             </div>
           ))}
         </div>
       )}
 
       {showTopFive && (
-        <div className="relative mt-5 overflow-hidden rounded-xl border border-white/10 bg-black/10 shadow-[0_18px_50px_rgba(0,0,0,0.2)]">
-          <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.055] px-4 py-2.5">
+        <div className="relative mt-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-white/80">Top 5 Leaderboard</div>
-              <div className="text-[8px] text-white/35">Ranked by blended goal performance</div>
+              <div className="text-[11px] font-bold text-[var(--text)]">Top 5 stores</div>
+              <div className="text-[11px] text-[var(--text-secondary)]">Ranked by blended goal performance</div>
             </div>
-            <div className="flex items-center gap-4 text-[8px] font-bold uppercase tracking-[0.1em] text-white/35">
+            <div className="flex items-center gap-4 text-[11px] font-bold text-[var(--text-secondary)]">
               <span className="w-14 text-right">NR</span>
               <span className="w-14 text-right">ACC</span>
-              <span className="w-7 text-right">PP</span>
-              <span className="w-7 text-right">VL</span>
-              <span className="w-7 text-right">BTS</span>
+              <span className="w-8 text-right">PP</span>
+              <span className="w-8 text-right">VL</span>
+              <span className="w-8 text-right">BTS</span>
             </div>
           </div>
-          <div className="divide-y divide-white/[0.07]">
+          <div className="divide-y divide-[var(--border)]">
             {topFive.map((row, index) => {
               const dealer = dealerInfoForRow(row)
-              const tone = index === 0 ? '#55c8f4' : 'rgba(255,255,255,0.36)'
+              const lead = index === 0
               return (
-                <div key={row.store} className="flex items-center gap-3 px-4 py-2.5">
+                <div key={row.store} className="flex items-center gap-3 px-4 py-2">
                   <div
-                    className="flex h-8 w-8 flex-none items-center justify-center rounded-lg border text-xs font-black"
-                    style={{ color: tone, borderColor: index === 0 ? 'rgba(85,200,244,0.35)' : 'rgba(255,255,255,0.1)', background: index === 0 ? 'rgba(85,200,244,0.1)' : 'rgba(255,255,255,0.035)' }}
+                    className={`w-6 flex-none text-center font-display text-lg font-bold ${lead ? 'text-[var(--accent)]' : ''}`}
                   >
                     {row.overallRank}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12px] font-bold text-white">{dealer.nickname}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[8px] text-white/35">
+                    <div className="truncate text-[12px] font-bold text-[var(--text)]">{dealer.nickname}</div>
+                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
                       <span>{row.storeCode}</span>
-                      <span>•</span>
-                      <span style={{ color: goalTone(row.overallScore) }}>{formatPercent(row.overallScore)} overall</span>
+                              <span style={{ color: paceTextColor(row.overallScore) }}>{formatPercent(row.overallScore)} overall</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-4 text-[10px] font-bold tabular-nums text-white/85">
+                  <div className="flex items-center gap-4 text-[12px] font-bold tabular-nums text-[var(--text)]">
                     <span className="w-14 text-right">{formatCaptureMoney(row.netRevenue)}</span>
                     <span className="w-14 text-right">{formatCaptureMoney(row.accessoryRevenue)}</span>
-                    <span className="w-7 text-right">{formatNumber(row.totalPp)}</span>
-                    <span className="w-7 text-right">{formatNumber(row.vl)}</span>
-                    <span className="w-7 text-right">{formatNumber(row.bts)}</span>
+                    <span className="w-8 text-right">{formatNumber(row.totalPp)}</span>
+                    <span className="w-8 text-right">{formatNumber(row.vl)}</span>
+                    <span className="w-8 text-right">{formatNumber(row.bts)}</span>
                   </div>
                 </div>
               )
@@ -568,39 +512,39 @@ function DistrictNumbersCapture({
       )}
 
       {showOutlook && (
-        <div className="relative mt-5 grid grid-cols-[1.5fr_0.75fr_0.75fr] gap-3">
-          <div className="rounded-xl border border-white/10 bg-white/[0.055] px-4 py-3">
-            <div className="text-[8px] font-bold uppercase tracking-[0.14em] text-white/35">District pace</div>
+        <div className="relative mt-4 grid grid-cols-[1.5fr_0.75fr_0.75fr] gap-3">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+            <div className="text-[11px] font-bold text-[var(--text-secondary)]">District pace</div>
             <div className="mt-2 grid grid-cols-3 gap-4">
               {goalMetrics.map(([label, value]) => (
                 <div key={label}>
                   <div className="flex items-end justify-between gap-2">
-                    <span className="text-[9px] font-bold text-white/55">{label}</span>
-                    <span className="text-[11px] font-black tabular-nums" style={{ color: goalTone(value) }}>{formatPercent(value)}</span>
+                    <span className="text-[12px] font-bold text-[var(--text-secondary)]">{label}</span>
+                    <span className="text-[11px] font-bold tabular-nums" style={{ color: paceTextColor(value) }}>{formatPercent(value)}</span>
                   </div>
-                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-white/10">
-                    <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(value, 0), 100)}%`, background: goalTone(value) }} />
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
+                    <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(value, 0), 100)}%`, background: paceColor(value) }} />
                   </div>
                 </div>
               ))}
             </div>
           </div>
-          <div className="rounded-xl border border-emerald-300/15 bg-emerald-300/[0.06] px-3 py-3">
-            <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-emerald-200/50">Strongest</div>
-            <div className="mt-1 text-lg font-black text-emerald-300">{strongest[0]}</div>
-            <div className="text-[9px] text-white/45">{formatPercent(strongest[1])} to goal</div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
+            <div className="text-[11px] font-bold text-[var(--text-secondary)]">Strongest</div>
+            <div className="mt-1 text-lg font-bold text-[var(--status-good-text)]">{strongest[0]}</div>
+            <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(strongest[1])} to goal</div>
           </div>
-          <div className="rounded-xl border border-amber-300/15 bg-amber-300/[0.06] px-3 py-3">
-            <div className="text-[8px] font-bold uppercase tracking-[0.12em] text-amber-200/50">Opportunity</div>
-            <div className="mt-1 text-lg font-black text-amber-300">{opportunity[0]}</div>
-            <div className="text-[9px] text-white/45">{formatPercent(opportunity[1])} to goal</div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
+            <div className="text-[11px] font-bold text-[var(--text-secondary)]">Opportunity</div>
+            <div className="mt-1 text-lg font-bold text-[var(--status-warn-text)]">{opportunity[0]}</div>
+            <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(opportunity[1])} to goal</div>
           </div>
         </div>
       )}
 
-      <div className="relative mt-auto flex items-center justify-between border-t border-white/[0.07] pt-3 text-[8px] font-semibold uppercase tracking-[0.14em] text-white/25">
-        <span>LunaDash · District Intelligence</span>
-        <span>Actuals reflect current source data</span>
+      <div className="relative mt-auto flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px] font-semibold text-[var(--text-secondary)]">
+        <span>LunaDash</span>
+        <span>Live results from the tracker</span>
       </div>
     </div>
   )
@@ -631,9 +575,6 @@ function StoreDetailDrawer({
   const addNote = useDistrictCoachingStore((s) => s.addNote)
   const setNoteStatus = useDistrictCoachingStore((s) => s.setNoteStatus)
   const removeNote = useDistrictCoachingStore((s) => s.removeNote)
-  const netLeft = row ? row.netRevenueGoal - row.netRevenue : 0
-  const accLeft = row ? row.accessoryGoal - row.accessoryRevenue : 0
-  const ppLeft = row ? row.dortGoal - row.totalPp : 0
   const dealer = row ? dealerInfoForRow(row) : null
   const metrics = row ? [
     ['NR', row.netRevenuePct],
@@ -798,7 +739,7 @@ function StoreDetailDrawer({
                   aria-label="Copy EOD"
                   title={copyState === 'copied' ? 'Copied EOD' : copyState === 'error' ? 'Could not copy EOD' : 'Copy EOD'}
                 >
-                  {copyState === 'copied' ? 'Copied' : 'EOD Copy'}
+                  {copyState === 'copied' ? 'Copied' : 'Copy EOD'}
                 </Button>
                 <Button size="sm" variant="secondary" className="min-h-11" icon={<Camera size={14} />} onClick={handleCapture} loading={capturing} aria-label="Store numbers image">
                   Image
@@ -816,89 +757,62 @@ function StoreDetailDrawer({
               data-capture-scroll="true"
               onScroll={(event) => setDrawerScrolled(event.currentTarget.scrollTop > 24)}
             >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-end justify-between gap-4">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge color="#0f7ad8">{row.storeCode}</Badge>
-                <span className="text-sm font-semibold text-[var(--text)]">{dealer?.location}</span>
-              </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <RankPill rank={row.overallRank} />
-                <MovementBadge movement={row.movement} />
-                <GoalChip value={row.overallScore} />
+              <div className="text-sm text-[var(--text-secondary)]">{dealer?.location}, {row.storeCode}</div>
+              <div className="mt-1 flex items-baseline gap-2">
+                <span className="font-display text-3xl font-bold tabular-nums text-[var(--text)]">#{row.overallRank}</span>
+                <Percent value={row.overallScore} className="text-lg" />
+                <Movement value={row.movement} />
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-2 text-center">
-              {[
-                ['VL', row.vl],
-                ['BTS', row.bts],
-                ['HSI', row.hsi],
-                ['VISA', row.visa],
-              ].map(([label, value]) => (
-                <div key={label} className="store-detail-mini-stat rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
-                  <div className="text-[10px] font-medium text-[var(--text-tertiary)]">{label}</div>
-                  <div className="text-lg font-semibold tabular-nums text-[var(--text)]">{value}</div>
-                </div>
-              ))}
-            </div>
+            {districtAverage && (
+              <div className="text-right text-xs tabular-nums text-[var(--text-secondary)]">
+                District average {formatPercent(districtAverage.overallScore)}
+                {strongest && weakest && <div className="mt-1">Best {strongest[0]}, weakest {weakest[0]}</div>}
+              </div>
+            )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-              <div className="text-xs uppercase text-[var(--text-tertiary)]">Strongest</div>
-              <div className="mt-1 text-lg font-semibold text-[var(--text)]">{strongest?.[0] ?? '-'}</div>
-              <div className="text-xs tabular-nums text-[var(--text-secondary)]">{strongest ? formatPercent(strongest[1]) : '-'}</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-              <div className="text-xs uppercase text-[var(--text-tertiary)]">Opportunity</div>
-              <div className="mt-1 text-lg font-semibold text-[var(--text)]">{weakest?.[0] ?? '-'}</div>
-              <div className="text-xs tabular-nums text-[var(--text-secondary)]">{weakest ? formatPercent(weakest[1]) : '-'}</div>
-            </div>
-            <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-              <div className="text-xs uppercase text-[var(--text-tertiary)]">Vs District</div>
-              <div className="mt-1 text-lg font-semibold tabular-nums text-[var(--text)]">
-                {districtAverage ? `${row.overallScore >= districtAverage.overallScore ? '+' : ''}${formatPercent(row.overallScore - districtAverage.overallScore)}` : '-'}
-              </div>
-              <div className="text-xs text-[var(--text-secondary)]">overall score</div>
-            </div>
+          <div className="space-y-5 border-t border-[var(--border)] pt-5">
+            <GoalMetric label="Net revenue" value={row.netRevenue} goal={row.netRevenueGoal} percent={row.netRevenuePct} rank={row.netRevenueRank} money />
+            <GoalMetric label="Accessories" value={row.accessoryRevenue} goal={row.accessoryGoal} percent={row.accessoryPct} rank={row.accessoryRank} money />
+            <GoalMetric label="Total PP" value={row.totalPp} goal={row.dortGoal} percent={row.ppPct} rank={row.ppRank} />
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <MetricPanel label="Net Revenue" value={formatMoney(row.netRevenue)} helper={`${formatMoney(Math.max(netLeft, 0))} left`} percent={row.netRevenuePct} />
-            <MetricPanel label="Accessories" value={formatMoney(row.accessoryRevenue)} helper={`${formatMoney(Math.max(accLeft, 0))} left`} percent={row.accessoryPct} />
-            <MetricPanel label="Total PP" value={formatNumber(row.totalPp)} helper={`${formatNumber(Math.max(ppLeft, 0))} left`} percent={row.ppPct} />
-          </div>
+          <FactList
+            className="border-t border-[var(--border)] pt-4"
+            facts={[
+              ['Traffic', formatNumber(row.traffic)],
+              ['Post conversion', formatPercent(row.postConv)],
+              ['VL', formatNumber(row.vl)],
+              ['BTS', formatNumber(row.bts)],
+              ['HSI', formatNumber(row.hsi)],
+              ['VISA', formatNumber(row.visa)],
+            ]}
+          />
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Card noPadding className="overflow-hidden md:col-span-2">
-              <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
-                    <MessageSquarePlus size={14} className="text-[var(--accent)]" />
-                    Coaching Notes
-                  </div>
-                  <div className="text-xs text-[var(--text-tertiary)]">{openNotes.length} open action plan{openNotes.length === 1 ? '' : 's'}</div>
-                </div>
-                {!!openNotes.length && <Badge color="#c98408">{openNotes.length} open</Badge>}
-              </div>
-              <div className="space-y-3 p-4">
+          <div className="border-t border-[var(--border)] pt-4">
+            <div>
+              <h3 className="mb-3 text-base font-bold text-[var(--text)]">
+                Coaching notes{openNotes.length > 0 && <span className="ml-2 text-sm font-medium text-[var(--text-secondary)]">{openNotes.length} open</span>}
+              </h3>
+              <div className="space-y-3">
                 <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                   <Textarea
-                    label="Action Plan"
+                    label="Next action"
                     rows={2}
                     value={noteText}
                     onChange={(event) => setNoteText(event.target.value)}
-                    placeholder="Add the next coaching move for this store"
+                    placeholder="What should this store work on?"
                   />
                   <Button size="sm" variant="primary" icon={<MessageSquarePlus size={13} />} onClick={saveNote} disabled={!noteText.trim()}>
-                    Add Note
+                    Add note
                   </Button>
                 </div>
 
                 {storeNotes.length === 0 ? (
-                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-3 text-sm text-[var(--text-secondary)]">
-                    No coaching notes yet.
-                  </div>
+                  <p className="text-sm text-[var(--text-secondary)]">No notes for this store yet.</p>
                 ) : (
                   <div className="space-y-2">
                     {storeNotes.map((note) => (
@@ -906,7 +820,7 @@ function StoreDetailDrawer({
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className={`text-sm ${note.status === 'resolved' ? 'text-[var(--text-tertiary)] line-through' : 'text-[var(--text)]'}`}>{note.text}</div>
-                            <div className="mt-1 text-[10px] font-medium uppercase text-[var(--text-tertiary)]">
+                            <div className="mt-1 text-2xs font-medium first-letter:uppercase text-[var(--text-tertiary)]">
                               {note.status} · {new Date(note.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
                             </div>
                           </div>
@@ -930,48 +844,7 @@ function StoreDetailDrawer({
                   </div>
                 )}
               </div>
-            </Card>
-
-            <Card noPadding className="overflow-hidden">
-              <div className="border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text)]">Goal Breakdown</div>
-              <div className="divide-y divide-[var(--border)]">
-                {[
-                  ['Traffic', formatNumber(row.traffic), 'Store visits'],
-                  ['Post Conv', formatPercent(row.postConv), 'Conversion'],
-                  ['NR Goal', formatMoney(row.netRevenueGoal), `${netLeft <= 0 ? formatMoney(Math.abs(netLeft)) + ' over' : formatMoney(netLeft) + ' left'}`],
-                  ['ACC Goal', formatMoney(row.accessoryGoal), `${accLeft <= 0 ? formatMoney(Math.abs(accLeft)) + ' over' : formatMoney(accLeft) + ' left'}`],
-                  ['DORT Goal', formatNumber(row.dortGoal), `${ppLeft <= 0 ? formatNumber(Math.abs(ppLeft)) + ' over' : formatNumber(ppLeft) + ' left'}`],
-                ].map(([label, value, helper]) => (
-                  <div key={label} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div>
-                      <div className="text-sm font-medium text-[var(--text)]">{label}</div>
-                      <div className="text-xs text-[var(--text-tertiary)]">{helper}</div>
-                    </div>
-                    <div className="text-sm font-semibold tabular-nums text-[var(--text)]">{value}</div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card noPadding className="overflow-hidden">
-              <div className="flex items-center gap-2 border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text)]">
-                <Package size={14} className="text-[var(--accent)]" />
-                Product Mix
-              </div>
-              <div className="grid grid-cols-2 gap-3 p-4">
-                {[
-                  ['Voice Lines', row.vl],
-                  ['BTS', row.bts],
-                  ['HSI', row.hsi],
-                  ['VISA', row.visa],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-                    <div className="text-xs text-[var(--text-tertiary)]">{label}</div>
-                    <div className="mt-1 text-2xl font-semibold tabular-nums text-[var(--text)]">{value}</div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+            </div>
           </div>
             </div>
           </>
@@ -1024,14 +897,12 @@ export function PerformancePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
-  const [mobileSearchOpen, setMobileSearchOpen] = useState(false)
   const storedSort = useMemo(() => readStoredSort(), [])
   const [sortKey, setSortKey] = useState<SortKey>(storedSort?.sortKey ?? 'overallScore')
   const [direction, setDirection] = useState<'asc' | 'desc'>(storedSort?.direction ?? 'desc')
   const [columns, setColumns] = useState<Record<OptionalColumn, boolean>>(() => readStoredColumns())
   const [viewMode, setViewMode] = useState<ViewMode>('ranking')
   const [smartFilter, setSmartFilter] = useState<SmartFilter>('all')
-  const [pinnedMetrics, setPinnedMetrics] = useState<PinnedMetric[]>(() => readStoredPinnedMetrics())
   const [compareStores, setCompareStores] = useState<string[]>([])
   const [previousRanks, setPreviousRanks] = useState(() => readStoredRankSnapshot())
   const [selectedStore, setSelectedStore] = useState<RankedRow | null>(null)
@@ -1042,7 +913,7 @@ export function PerformancePage() {
   const [districtCopyState, setDistrictCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
   const districtCaptureRef = useRef<HTMLDivElement | null>(null)
   const rowRefs = useRef<Record<string, HTMLElement | null>>({})
-  const mobileSearchRef = useRef<HTMLInputElement | null>(null)
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({})
   const {
     copyFormat,
     captureShowTotals,
@@ -1073,11 +944,6 @@ export function PerformancePage() {
   }, [])
 
   useEffect(() => {
-    if (!mobileSearchOpen) return
-    requestAnimationFrame(() => mobileSearchRef.current?.focus())
-  }, [mobileSearchOpen])
-
-  useEffect(() => {
     window.localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify({ sortKey, direction }))
   }, [direction, sortKey])
 
@@ -1085,20 +951,12 @@ export function PerformancePage() {
     window.localStorage.setItem(COLUMN_STORAGE_KEY, JSON.stringify(columns))
   }, [columns])
 
-  useEffect(() => {
-    window.localStorage.setItem(PINNED_METRICS_KEY, JSON.stringify(pinnedMetrics))
-  }, [pinnedMetrics])
-
   const currentStoreId = normalizeStoreId(storeId || MAIN_STORE_ID)
   const isMainDashboard = currentStoreId === MAIN_STORE_ID
   const storeRow = useMemo(() => (
     data?.rows.find((row) => normalizeStoreId(row.storeCode) === currentStoreId) ?? null
   ), [currentStoreId, data?.rows])
   const rankedRows = useMemo(() => rankRows(data?.rows ?? [], previousRanks), [data?.rows, previousRanks])
-  const storeRank = useMemo(() => (
-    rankedRows.find((row) => normalizeStoreId(row.storeCode) === currentStoreId)?.overallRank ?? null
-  ), [currentStoreId, rankedRows])
-
   const districtAverage = useMemo(() => {
     if (!rankedRows.length) return null
     const sum = rankedRows.reduce((acc, row) => ({
@@ -1152,7 +1010,6 @@ export function PerformancePage() {
         if (smartFilter === 'needsAcc') return row.accessoryPct < 80
         if (smartFilter === 'lowPp') return row.ppPct < 80
         if (smartFilter === 'highTraffic') return districtAverage ? row.traffic > districtAverage.traffic : false
-        if (smartFilter === 'goalGap') return row.goalGapScore > 0
         return true
       })
       .sort((a, b) => {
@@ -1200,14 +1057,15 @@ export function PerformancePage() {
     return [
       topOverall ? `${dealerInfoForRow(topOverall).nickname} leads overall at ${formatPercent(topOverall.overallScore)}.` : '',
       `${weakestMetric[0]} is the district opportunity at ${formatPercent(Number(weakestMetric[1]))}.`,
-      closeStores ? `${closeStores} stores are within 10% of Net Revenue goal.` : 'No stores are within 10% of Net Revenue goal.',
+      closeStores ? `${closeStores} ${closeStores === 1 ? 'store is' : 'stores are'} within 10% of Net Revenue goal.` : 'No stores are within 10% of Net Revenue goal.',
       movers ? `${movers} stores moved up since the last refresh.` : 'No upward rank movement since the last refresh.',
     ].filter(Boolean)
   }, [districtAverage, rankedRows])
 
   const total = data?.total
-  const focusedTotal = isMainDashboard ? total : storeRow
-  const focusedDealer = storeRow ? dealerInfoForRow(storeRow) : null
+  const focusedRow = isMainDashboard ? total : rankedRows.find((row) => row.store === storeRow?.store)
+  const focusedRank = storeRow ? rankedRows.find((row) => row.store === storeRow.store) : undefined
+  const focusedScore = focusedRow ? (focusedRow.netRevenuePct + focusedRow.accessoryPct + focusedRow.ppPct) / 3 : 0
   const updated = data?.updatedAt
     ? new Date(data.updatedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
     : ''
@@ -1223,14 +1081,6 @@ export function PerformancePage() {
 
   const toggleColumn = (key: OptionalColumn) => {
     setColumns((current) => ({ ...current, [key]: !current[key] }))
-  }
-
-  const togglePinnedMetric = (metric: PinnedMetric) => {
-    setPinnedMetrics((current) => (
-      current.includes(metric)
-        ? current.filter((item) => item !== metric)
-        : [...current, metric]
-    ))
   }
 
   const toggleCompareStore = (row: RankedRow) => {
@@ -1254,8 +1104,9 @@ export function PerformancePage() {
   }
 
   const jumpToMyStore = () => {
-    const row = rowRefs.current[currentStoreId]
-    row?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    // Only one of the two layouts is visible at a time.
+    const target = [rowRefs, cardRefs].map((refs) => refs.current[currentStoreId]).find((element) => element?.offsetParent)
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }
 
   const copyDistrictEod = async () => {
@@ -1366,615 +1217,294 @@ export function PerformancePage() {
         </div>
       )}
       <ModuleHeader
-        icon={<BarChart3 size={18} />}
-        eyebrow="District intelligence"
-        title="District Outlook"
-        persistActionsOnCollapse
-        className={mobileSearchOpen ? 'district-header-search-open' : undefined}
-        description="Compare Google source metrics with published LunaDash sales across the district."
-        meta={<span>{updated ? `Refreshed ${updated}` : 'Awaiting refresh'} · Updates every 60 seconds</span>}
+        title="District"
+        meta={updated ? `Updated ${updated}, refreshes every minute` : 'Waiting for the first refresh'}
         actions={
-          <div className="flex flex-col gap-2 md:flex-row md:items-center">
-            <div className="hidden min-w-0 md:relative md:block md:w-64">
-              <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-              <Input
-                className="pl-8"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search stores"
-              />
-            </div>
-            <div className="flex items-center gap-2 md:hidden">
-              <button
-                type="button"
-                aria-label="Copy district EOD"
-                title={districtCopyState === 'copied' ? 'District EOD copied' : districtCopyState === 'error' ? 'Could not copy district EOD' : 'Copy district EOD'}
-                onClick={copyDistrictEod}
-                disabled={!total}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] disabled:opacity-40"
-              >
-                {districtCopyState === 'copied' ? <CheckCircle2 size={16} /> : districtCopyState === 'error' ? <AlertCircle size={16} /> : <Copy size={16} />}
-              </button>
-              <button
-                type="button"
-                aria-label="District Outlook image"
-                title="District Outlook image"
-                onClick={captureDistrict}
-                disabled={!total || districtCapturing}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] disabled:opacity-40"
-              >
-                <Camera size={16} className={districtCapturing ? 'animate-pulse' : ''} />
-              </button>
-              <button
-                type="button"
-                aria-label="Search stores"
-                onClick={() => setMobileSearchOpen((open) => !open)}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
-                  mobileSearchOpen || query
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
-                    : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)]'
-                }`}
-              >
-                <Search size={16} />
-              </button>
-              <button
-                type="button"
-                aria-label="Refresh district outlook"
-                onClick={() => loadData()}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] transition-colors hover:text-[var(--text)]"
-              >
-                <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
-              </button>
-            </div>
-            <Button
-              className="hidden md:inline-flex"
-              size="sm"
-              variant="ghost"
-              icon={districtCopyState === 'copied' ? <CheckCircle2 size={13} /> : districtCopyState === 'error' ? <AlertCircle size={13} /> : <Copy size={13} />}
-              onClick={copyDistrictEod}
-              disabled={!total}
-            >
-              {districtCopyState === 'copied' ? 'Copied' : districtCopyState === 'error' ? 'Copy failed' : 'EOD Copy'}
-            </Button>
-            <Button
-              className="hidden md:inline-flex"
-              size="sm"
-              variant="ghost"
-              icon={<Camera size={13} />}
-              onClick={captureDistrict}
-              loading={districtCapturing}
-              disabled={!total}
-            >
-              Image
-            </Button>
-            <Button className="hidden md:inline-flex" size="sm" variant="ghost" icon={<RefreshCw size={13} />} onClick={() => loadData()} loading={loading}>
-              Refresh
-            </Button>
-          </div>
-        }
-      >
-        {mobileSearchOpen && (
-          <div className="relative md:hidden">
-            <Search size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
+          <>
+            <div className="w-full lg:w-auto">
             <Input
-              ref={mobileSearchRef}
-              className="h-10 pl-8 pr-10 text-[16px]"
+              type="search"
+              aria-label="Search stores"
+              icon={<Search size={16} />}
+              className="w-full lg:w-56"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') setMobileSearchOpen(false)
-              }}
               placeholder="Search stores"
             />
-            {query && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => setQuery('')}
-                className="absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
-        )}
-      </ModuleHeader>
+            </div>
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={districtCopyState === 'copied' ? <CheckCircle2 size={15} /> : districtCopyState === 'error' ? <AlertCircle size={15} /> : <Copy size={15} />}
+              onClick={copyDistrictEod}
+              disabled={!total}
+              aria-label="Copy district EOD"
+            >
+              {districtCopyState === 'copied' ? 'Copied' : districtCopyState === 'error' ? 'Copy failed' : 'Copy EOD'}
+            </Button>
+            <Button size="sm" variant="secondary" icon={<Camera size={15} />} onClick={captureDistrict} loading={districtCapturing} disabled={!total} aria-label="District image">
+              Image
+            </Button>
+            <Button size="sm" variant="ghost" icon={<RefreshCw size={15} />} onClick={() => loadData()} loading={loading} aria-label="Refresh district">
+              Refresh
+            </Button>
+          </>
+        }
+      />
 
       {districtImageError && !districtImage && (
-        <InlineNotice tone="danger" title="District Outlook image">{districtImageError}</InlineNotice>
+        <InlineNotice tone="danger" title="District image">{districtImageError}</InlineNotice>
       )}
-      <div className="performance-content min-h-0 flex-1 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
         {error && (
-          <InlineNotice className="mb-4" tone="danger" title="Performance Source could not load">
-            {error} Confirm Google Cloud Services are reachable and that this device or an ad blocker is not blocking the data source.
+          <InlineNotice className="mb-4" tone="danger" title="District results could not load">
+            {error} Check the connection, and that an ad blocker is not blocking Google.
           </InlineNotice>
         )}
 
-        {loading && !data ? (
-          <SkeletonDashboard />
-        ) : (
-          <div className="district-board space-y-5">
-            <div className="performance-filter-bar district-view-toolbar flex flex-col gap-4 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 xl:flex-row xl:items-center xl:justify-between">
-              <div className="district-view-switcher flex flex-wrap gap-1.5" aria-label="District view">
-                {[
-                  ['today', 'Today'],
-                  ['ranking', 'Ranking'],
-                  ['compare', `Compare ${compareRows.length ? `(${compareRows.length})` : ''}`],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setViewMode(key as ViewMode)}
-                    aria-pressed={viewMode === key}
-                    className={`h-8 rounded-md border px-3 text-xs font-semibold transition-colors ${
-                      viewMode === key
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                        : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <div className="district-pin-controls flex flex-wrap items-center gap-1.5">
-                <span className="district-control-label"><Pin size={13} /> Pinned metrics</span>
-                {[
-                  ['overall', 'Overall'],
-                  ['netRevenuePct', 'NR %'],
-                  ['accessoryPct', 'ACC %'],
-                  ['ppPct', 'PP %'],
-                  ['traffic', 'Traffic'],
-                  ['goalGap', 'Gap'],
-                ].map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => togglePinnedMetric(key as PinnedMetric)}
-                    className={`h-7 rounded-md border px-2 text-[11px] font-medium transition-colors ${
-                      pinnedMetrics.includes(key as PinnedMetric)
-                        ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
-                        : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+        {loading && !data ? <SkeletonDashboard /> : (
+          <div className="space-y-5">
+            {focusedRow ? (
+              <Panel
+                title={
+                  <>
+                    {isMainDashboard ? 'All stores' : dealerInfoForRow(focusedRow).nickname}
+                    <Percent value={focusedScore} className="ml-2" />
+                  </>
+                }
+                detail={focusedRank ? `#${focusedRank.overallRank} of ${rankedRows.length} in the district` : `${rankedRows.length} stores`}
+                action={focusedRank && viewMode === 'ranking' ? (
+                  <Button size="sm" variant="ghost" icon={<LocateFixed size={15} />} onClick={jumpToMyStore}>Find in ranking</Button>
+                ) : undefined}
+              >
+                <CoreGoals
+                  row={focusedRow}
+                  ranks={focusedRank ? { netRevenue: focusedRank.netRevenueRank, accessory: focusedRank.accessoryRank, pp: focusedRank.ppRank } : undefined}
+                />
+                <FactList
+                  className="mt-5 border-t border-[var(--border)] pt-4"
+                  facts={[
+                    ['Traffic', formatNumber(focusedRow.traffic)],
+                    ['Post conversion', formatPercent(focusedRow.postConv)],
+                    ['VL', formatNumber(focusedRow.vl)],
+                    ['BTS', formatNumber(focusedRow.bts)],
+                    ['HSI', formatNumber(focusedRow.hsi)],
+                    ['VISA', formatNumber(focusedRow.visa)],
+                    ...(isMainDashboard && data?.summary?.postLeft != null ? [['Postpaid to go', formatNumber(data.summary.postLeft)] as [string, string]] : []),
+                  ]}
+                />
+              </Panel>
+            ) : !isMainDashboard && data && (
+              <InlineNotice tone="warning" title={`No results row matches store ${currentStoreId}`}>
+                Check this login’s store ID and dealer code against the store code in the results sheet, such as 693D or 5383.
+              </InlineNotice>
+            )}
 
-            <div className="district-kpi-grid grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {pinnedMetrics.includes('overall') && (
-                <SummaryTile
-                  label={isMainDashboard ? 'Overall Avg' : 'Overall Rank'}
-                  value={isMainDashboard ? (districtAverage ? formatPercent(districtAverage.overallScore) : '0%') : (storeRank ? `#${storeRank}` : '-')}
-                  helper={focusedTotal ? `${formatPercent(focusedTotal.netRevenuePct)} NR · ${formatPercent(focusedTotal.accessoryPct)} ACC · ${formatPercent(focusedTotal.ppPct)} PP` : 'No Source row found'}
-                  tone={districtAverage ? metricColor(districtAverage.overallScore) : undefined}
-                />
-              )}
-              {pinnedMetrics.includes('netRevenuePct') && (
-                <SummaryTile
-                  label="Net Revenue"
-                  value={focusedTotal ? formatMoney(focusedTotal.netRevenue) : '$0'}
-                  helper={focusedTotal ? goalHelper(focusedTotal.netRevenuePct) : 'No Source row found'}
-                  tone={focusedTotal ? metricColor(focusedTotal.netRevenuePct) : undefined}
-                />
-              )}
-              {pinnedMetrics.includes('accessoryPct') && (
-                <SummaryTile
-                  label="Accessories"
-                  value={focusedTotal ? formatMoney(focusedTotal.accessoryRevenue) : '$0'}
-                  helper={focusedTotal ? goalHelper(focusedTotal.accessoryPct) : 'No Source row found'}
-                  tone={focusedTotal ? metricColor(focusedTotal.accessoryPct) : undefined}
-                />
-              )}
-              {pinnedMetrics.includes('ppPct') && (
-                <SummaryTile
-                  label="Total PP"
-                  value={focusedTotal ? formatNumber(focusedTotal.totalPp) : '0'}
-                  helper={focusedTotal ? goalHelper(focusedTotal.ppPct) : 'No Source row found'}
-                  tone={focusedTotal ? metricColor(focusedTotal.ppPct) : undefined}
-                />
-              )}
-              {pinnedMetrics.includes('traffic') && (
-                <SummaryTile
-                  label="Traffic"
-                  value={focusedTotal ? formatNumber(focusedTotal.traffic) : '0'}
-                  helper={focusedTotal ? `${formatPercent(focusedTotal.postConv)} post conversion` : 'No Source row found'}
-                />
-              )}
-              {pinnedMetrics.includes('goalGap') && (
-                <SummaryTile
-                  label="Goal Gap"
-                  value={isMainDashboard ? `${rankedRows.filter((row) => row.goalGapScore > 0).length} stores` : (storeRow ? `${formatPercent(Math.max(100 - ((storeRow.netRevenuePct + storeRow.accessoryPct + storeRow.ppPct) / 3), 0))}` : '-')}
-                  helper="Remaining blended gap"
-                  tone="#d28a22"
-                />
-              )}
-            </div>
+            <SegmentedControl
+              label="District view"
+              className="w-fit"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'ranking', label: 'Ranking' },
+                { value: 'today', label: 'Where to help' },
+                { value: 'compare', label: 'Compare', count: compareRows.length || undefined },
+              ]}
+            />
 
             {viewMode === 'today' && (
-              <div className="district-today-layout grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
-                <Card noPadding className="district-focus-panel overflow-hidden">
-                  <div className="district-panel-heading border-b border-[var(--border)] px-5 py-4">
-                    <div className="text-sm font-semibold text-[var(--text)]">Today's Focus</div>
-                    <div className="text-xs text-[var(--text-tertiary)]">Current store plus the biggest district gaps</div>
-                  </div>
-                  <div className="divide-y divide-[var(--border)]">
-                    {todayRows.map((row) => {
-                      const dealer = dealerInfoForRow(row)
-                      return (
-                        <button
-                          key={row.store}
-                          onClick={() => setSelectedStore(row)}
-                          className="district-focus-row flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-[var(--reveal-bg)]"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <RankPill rank={row.overallRank} />
-                              <div className="truncate text-sm font-semibold text-[var(--text)]">{dealer.nickname}</div>
-                              <MovementBadge movement={row.movement} />
-                            </div>
-                            <div className="mt-1 text-xs text-[var(--text-tertiary)]">{row.goalGapLabel}</div>
-                          </div>
-                          <GoalChip value={row.overallScore} />
-                        </button>
-                      )
-                    })}
-                  </div>
-                </Card>
-                <Card noPadding className="district-insights-panel overflow-hidden">
-                  <div className="district-panel-heading border-b border-[var(--border)] px-5 py-4 text-sm font-semibold text-[var(--text)]">District Insights</div>
-                  <div className="divide-y divide-[var(--border)]">
-                    {insights.map((insight) => (
-                      <div key={insight} className="district-insight-row flex gap-3 px-5 py-3.5 text-sm text-[var(--text-secondary)]"><span aria-hidden="true" />{insight}</div>
-                    ))}
-                  </div>
-                </Card>
+              <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <Panel title="Biggest gaps" detail={storeRow ? 'Your store, then the stores furthest from goal' : 'Stores furthest from goal'} flush>
+                  {todayRows.map((row) => (
+                    <button
+                      key={row.store}
+                      type="button"
+                      onClick={() => setSelectedStore(row)}
+                      className="flex w-full items-center justify-between gap-4 border-t border-[var(--border)] px-4 py-3 text-left hover:bg-[var(--reveal-bg)] sm:px-5"
+                    >
+                      <span className="min-w-0">
+                        <span className="flex items-baseline gap-2 text-sm font-medium text-[var(--text)]">
+                          <span className="truncate">{dealerInfoForRow(row).nickname}</span>
+                          <span className="text-xs font-normal tabular-nums text-[var(--text-tertiary)]">#{row.overallRank}</span>
+                          <Movement value={row.movement} />
+                        </span>
+                        <span className="mt-0.5 block text-xs text-[var(--text-secondary)]">{row.goalGapScore > 0 ? `To go: ${row.goalGapLabel}` : 'Every goal met'}</span>
+                      </span>
+                      <Percent value={row.overallScore} />
+                    </button>
+                  ))}
+                </Panel>
+                <Panel title="What stands out">
+                  <ul className="-mt-1 divide-y divide-[var(--border)] text-sm text-[var(--text-secondary)]">
+                    {insights.map((insight) => <li key={insight} className="py-2.5">{insight}</li>)}
+                  </ul>
+                </Panel>
               </div>
             )}
 
             {viewMode === 'compare' && (
-              <Card noPadding className="district-comparison-panel overflow-hidden">
-                <div className="district-panel-heading flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
-                  <div>
-                    <div className="text-sm font-semibold text-[var(--text)]">Store Comparison</div>
-                    <div className="text-xs text-[var(--text-tertiary)]">Select up to four stores from the ranking</div>
+              <Panel
+                title="Compare stores"
+                detail="Up to four. Tick stores in the ranking below."
+                action={compareRows.length > 0 && <Button size="sm" variant="ghost" onClick={() => setCompareStores([])}>Clear</Button>}
+                flush
+              >
+                {compareRows.length > 0 && (
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[32rem] text-left text-sm">
+                      <thead>
+                        <tr className="border-t border-[var(--border)]">
+                          <td className="px-4 py-3 sm:px-5" />
+                          {compareRows.map((row) => (
+                            <th key={row.store} scope="col" className="px-4 py-3 text-right font-semibold text-[var(--text)]">
+                              {dealerInfoForRow(row).nickname}
+                              <span className="block text-xs font-normal text-[var(--text-tertiary)]">#{row.overallRank}</span>
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {COMPARE_ROWS.map(({ label, render }) => (
+                          <tr key={label} className="border-t border-[var(--border)]">
+                            <th scope="row" className="px-4 py-3 font-normal text-[var(--text-secondary)] sm:px-5">{label}</th>
+                            {compareRows.map((row) => <td key={row.store} className="px-4 py-3 text-right font-medium text-[var(--text)]">{render(row)}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
-                  {!!compareRows.length && (
-                    <Button size="sm" variant="ghost" onClick={() => setCompareStores([])}>
-                      Clear
-                    </Button>
-                  )}
-                </div>
-                {compareRows.length ? (
-                  <div className="grid grid-cols-1 gap-4 p-4 md:grid-cols-2 xl:grid-cols-4">
-                    {compareRows.map((row) => {
-                      const dealer = dealerInfoForRow(row)
-                      return (
-                        <div key={row.store} className="district-comparison-card rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-semibold text-[var(--text)]">{dealer.nickname}</div>
-                              <div className="text-xs text-[var(--text-tertiary)]">{dealer.code}</div>
-                            </div>
-                            <RankPill rank={row.overallRank} />
-                          </div>
-                          <div className="mt-4 grid grid-cols-3 gap-2">
-                            <div className="district-compare-metric"><span>NR</span><GoalChip value={row.netRevenuePct} /></div>
-                            <div className="district-compare-metric"><span>ACC</span><GoalChip value={row.accessoryPct} /></div>
-                            <div className="district-compare-metric"><span>PP</span><GoalChip value={row.ppPct} /></div>
-                          </div>
-                          <div className="mt-3 space-y-2 text-xs text-[var(--text-secondary)]">
-                            <div className="flex justify-between"><span>Net Rev</span><span className="font-semibold text-[var(--text)]">{formatMoney(row.netRevenue)}</span></div>
-                            <div className="flex justify-between"><span>ACC</span><span className="font-semibold text-[var(--text)]">{formatMoney(row.accessoryRevenue)}</span></div>
-                            <div className="flex justify-between"><span>PP</span><span className="font-semibold text-[var(--text)]">{formatNumber(row.totalPp)}</span></div>
-                            <div className="flex justify-between"><span>Traffic</span><span className="font-semibold text-[var(--text)]">{formatNumber(row.traffic)}</span></div>
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                ) : (
-                  <div className="px-4 py-8 text-center text-sm text-[var(--text-secondary)]">Pick stores from the District Ranking to compare them here.</div>
                 )}
-              </Card>
+              </Panel>
             )}
 
-            {!isMainDashboard && storeRow && (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
-                <Card noPadding className="overflow-hidden">
-                  <div className="flex items-center justify-between gap-3 border-b border-[var(--border)] px-4 py-3">
-                    <div>
-                      <div className="text-sm font-semibold text-[var(--text)]">{focusedDealer?.location ?? storeRow.store}</div>
-                      <div className="text-xs text-[var(--text-tertiary)]">{storeRow.storeCode} · Same Source metrics, read-only in LunaDash</div>
-                    </div>
-                    <Badge color={metricColor(storeRow.netRevenuePct)}>{formatPercent(storeRow.netRevenuePct)}</Badge>
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-3">
-                    <MetricPanel label="Net Rev Goal" value={formatMoney(storeRow.netRevenueGoal)} helper={`${formatMoney(Math.max(storeRow.netRevenueGoal - storeRow.netRevenue, 0))} left`} percent={storeRow.netRevenuePct} />
-                    <MetricPanel label="ACC Goal" value={formatMoney(storeRow.accessoryGoal)} helper={`${formatMoney(Math.max(storeRow.accessoryGoal - storeRow.accessoryRevenue, 0))} left`} percent={storeRow.accessoryPct} />
-                    <MetricPanel label="DORT Goal" value={formatNumber(storeRow.dortGoal)} helper={`${formatNumber(Math.max(storeRow.dortGoal - storeRow.totalPp, 0))} left`} percent={storeRow.ppPct} />
-                  </div>
-                </Card>
-                <Card noPadding className="overflow-hidden">
-                  <div className="border-b border-[var(--border)] px-4 py-3 text-sm font-semibold text-[var(--text)]">Product Mix</div>
-                  <div className="grid grid-cols-2 gap-2 p-3">
-                    {[
-                      ['VL', storeRow.vl],
-                      ['BTS', storeRow.bts],
-                      ['HSI', storeRow.hsi],
-                      ['VISA', storeRow.visa],
-                    ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2">
-                        <div className="text-[10px] font-medium text-[var(--text-tertiary)]">{label}</div>
-                        <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--text)]">{value}</div>
-                      </div>
+            {viewMode !== 'today' && (
+              <Panel flush>
+                <div className="flex flex-col gap-3 px-4 py-3 sm:px-5 xl:flex-row xl:items-center xl:justify-between">
+                  <div className="control-strip -mx-4 px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter stores">
+                    {FILTERS.map((filter) => (
+                      <ToggleChip key={filter.key} active={smartFilter === filter.key} onClick={() => setSmartFilter(filter.key)}>{filter.label}</ToggleChip>
                     ))}
                   </div>
-                </Card>
-              </div>
-            )}
-
-            {!isMainDashboard && !storeRow && (
-              <Card>
-                <div className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
-                  <AlertCircle size={15} className="mt-0.5 flex-shrink-0 text-[#d28a22]" />
-                  <div>
-                    <p className="font-semibold text-[var(--text)]">No Source row was found for store ID {currentStoreId}.</p>
-                    <p className="mt-1 text-xs">Check this session’s store ID, dealer code, and the Source sheet store code. LunaDash matches against the store code in the sheet, such as 693D or 5383.</p>
+                  <div className="flex shrink-0 items-center gap-2 lg:hidden">
+                    <Select aria-label="Sort by" value={sortKey} onChange={(event) => setSort(event.target.value as SortKey)}>
+                      {SORT_OPTIONS.map((option) => <option key={option.key} value={option.key}>Sort by {option.label}</option>)}
+                    </Select>
+                    <Button size="icon" variant="secondary" onClick={() => setDirection((current) => current === 'desc' ? 'asc' : 'desc')} aria-label={direction === 'desc' ? 'Highest first' : 'Lowest first'}>
+                      {direction === 'desc' ? <ArrowDown size={16} /> : <ArrowUp size={16} />}
+                    </Button>
                   </div>
-                </div>
-              </Card>
-            )}
-
-            {isMainDashboard && data?.summary && (
-              <Card className="district-gap-strip grid grid-cols-1 gap-0 p-0 sm:grid-cols-3">
-                <div className="district-gap-stat">
-                  <div className="text-xs text-[var(--text-tertiary)]">Net Rev Left</div>
-                  <div className="text-lg font-semibold text-[var(--text)]">{data.summary.netRevenueLeft === null ? '-' : formatMoney(data.summary.netRevenueLeft)}</div>
-                </div>
-                <div className="district-gap-stat">
-                  <div className="text-xs text-[var(--text-tertiary)]">Acc Left</div>
-                  <div className="text-lg font-semibold text-[var(--text)]">{data.summary.accessoryLeft === null ? '-' : formatMoney(data.summary.accessoryLeft)}</div>
-                </div>
-                <div className="district-gap-stat">
-                  <div className="text-xs text-[var(--text-tertiary)]">Post Left</div>
-                  <div className="text-lg font-semibold text-[var(--text)]">{data.summary.postLeft ?? '-'}</div>
-                </div>
-              </Card>
-            )}
-
-            <Card noPadding className="district-ranking-panel overflow-hidden">
-              <div className="district-ranking-toolbar flex flex-col gap-4 border-b border-[var(--border)] px-5 py-4 xl:flex-row xl:items-start xl:justify-between">
-                <div>
-                  <div className="text-base font-semibold text-[var(--text)]">District Ranking</div>
-                  <div className="text-xs text-[var(--text-tertiary)]">{filteredRows.length} stores ranked by {SORT_OPTIONS.find((option) => option.key === sortKey)?.label}</div>
-                </div>
-                <div className="district-ranking-controls flex flex-col gap-2 xl:items-end">
-                  <div className="district-control-group flex flex-wrap gap-1.5">
-                    <span className="district-control-label">Sort</span>
-                    {storeRow && (
-                      <Button size="sm" variant="accent" icon={<LocateFixed size={13} />} onClick={jumpToMyStore}>
-                        My Store
-                      </Button>
-                    )}
-                    {SORT_OPTIONS.map((option) => (
-                      <SortButton
-                        key={option.key}
-                        option={option}
-                        active={sortKey === option.key}
-                        direction={direction}
-                        onClick={() => setSort(option.key)}
-                      />
-                    ))}
-                  </div>
-                  <div className="district-control-group flex flex-wrap items-center gap-1.5">
-                    <span className="district-control-label"><Columns3 size={13} /> Columns</span>
-                    {[
-                      ['traffic', 'Traffic'],
-                      ['postConv', 'Post Conv'],
-                      ['goals', 'Goals'],
-                      ['products', 'Products'],
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        onClick={() => toggleColumn(key as OptionalColumn)}
-                        className={`h-7 rounded-md border px-2 text-[11px] font-medium transition-colors ${
-                          columns[key as OptionalColumn]
-                            ? 'border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]'
-                            : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="district-control-group flex flex-wrap items-center gap-1.5">
-                    <span className="district-control-label"><Filter size={13} /> Filter</span>
-                    {[
-                      ['all', 'All'],
-                      ['behind', 'Behind'],
-                      ['overGoal', 'Over Goal'],
-                      ['top5', 'Top 5'],
-                      ['needsAcc', 'Needs ACC'],
-                      ['lowPp', 'Low PP'],
-                      ['highTraffic', 'High Traffic'],
-                      ['goalGap', 'Goal Gap'],
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        onClick={() => setSmartFilter(key as SmartFilter)}
-                        className={`h-7 rounded-md border px-2 text-[11px] font-medium transition-colors ${
-                          smartFilter === key
-                            ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                            : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)] hover:text-[var(--text)]'
-                        }`}
-                      >
-                        {label}
-                      </button>
+                  <div className="hidden shrink-0 items-center gap-1.5 lg:flex" role="group" aria-label="Columns shown">
+                    <span className="mr-1 text-xs text-[var(--text-secondary)]">Show</span>
+                    {COLUMN_OPTIONS.map((column) => (
+                      <ToggleChip key={column.key} active={columns[column.key]} onClick={() => toggleColumn(column.key)}>{column.label}</ToggleChip>
                     ))}
                   </div>
                 </div>
-              </div>
 
-              <div className="district-ranking-scroll overflow-x-auto">
-                <table className="district-ranking-table hidden w-full min-w-[1180px] text-left text-xs lg:table">
-                  <thead className="bg-[var(--surface-2)] text-[var(--text-tertiary)]">
-                    <tr>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-4 py-2 font-medium">Compare</th>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-4 py-2 font-medium">Overall</th>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-4 py-2 font-medium">Store</th>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">NR Rank</th>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">ACC Rank</th>
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">PP Rank</th>
-                      {columns.traffic && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">Traffic</th>}
-                      {columns.postConv && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">Post Conv</th>}
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">Net Rev</th>
-                      {columns.goals && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">NR Goal</th>}
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">ACC</th>
-                      {columns.goals && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">ACC Goal</th>}
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">PP</th>
-                      {columns.products && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">VL</th>}
-                      {columns.products && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">BTS</th>}
-                      {columns.products && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">HSI</th>}
-                      {columns.products && <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium">VISA</th>}
-                      <th className="sticky top-0 z-10 bg-[var(--surface-2)] px-3 py-2 font-medium" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {filteredRows.length === 0 && (
-                      <tr>
-                        <td colSpan={18} className="px-6 py-14 text-center text-sm text-[var(--text-secondary)]">
-                          No stores match the current search and filters.
-                        </td>
-                      </tr>
-                    )}
-                    {filteredRows.map((row) => {
-                      const dealer = dealerInfoForRow(row)
-                      const isCurrentStore = normalizeStoreId(row.storeCode) === currentStoreId
-                      const openNoteCount = openNotesByStore.get(normalizeStoreId(row.storeCode)) ?? 0
+                {filteredRows.length === 0 && (
+                  <p className="border-t border-[var(--border)] px-6 py-14 text-center text-sm text-[var(--text-secondary)]">
+                    {rankedRows.length ? 'No stores match this search and filter.' : 'No store results yet.'}
+                  </p>
+                )}
 
-                      return (
-                      <tr
-                        key={row.store}
-                        ref={(element) => { rowRefs.current[normalizeStoreId(row.storeCode)] = element }}
-                        className={`district-ranking-row cursor-pointer hover:bg-[var(--reveal-bg)] ${isCurrentStore ? 'is-current-store bg-[var(--accent)]/10 shadow-[inset_3px_0_0_var(--accent)]' : ''}`}
-                        onClick={() => setSelectedStore(row)}
-                        tabIndex={0}
-                        onKeyDown={(event) => handleRowKeyDown(event, row)}
-                      >
-                        <td className="px-4 py-3">
-                          <button
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              toggleCompareStore(row)
-                            }}
-                            className={`flex h-7 w-7 items-center justify-center rounded-md border text-xs font-bold transition-colors ${
-                              compareStores.includes(row.store)
-                                ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                                : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)]'
-                            }`}
-                            aria-label={`Compare ${dealer.nickname}`}
-                          >
-                            {compareStores.includes(row.store) ? '✓' : '+'}
-                          </button>
-                        </td>
-                        <td className="px-4 py-3">
-                          <RankPill rank={row.overallRank} tone="#159bd7" />
-                          <div className="mt-1"><MovementBadge movement={row.movement} /></div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-2">
-                            <div className="min-w-0">
-                              <div className="font-semibold text-[var(--text)]">{dealer.nickname}</div>
-                              <div className="text-[var(--text-tertiary)]">{dealer.location} | {dealer.code}</div>
-                            </div>
-                            {isCurrentStore && <Badge color="#159bd7">Mine</Badge>}
-                            {openNoteCount > 0 && <Badge color="#c98408">{openNoteCount} note{openNoteCount === 1 ? '' : 's'}</Badge>}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3"><RankPill rank={row.netRevenueRank} tone="#d28a22" /></td>
-                        <td className="px-3 py-3"><RankPill rank={row.accessoryRank} tone="#2589cf" /></td>
-                        <td className="px-3 py-3"><RankPill rank={row.ppRank} tone="#27a46d" /></td>
-                        {columns.traffic && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatNumber(row.traffic)}</td>}
-                        {columns.postConv && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatPercent(row.postConv)}</td>}
-                        <td className="px-3 py-3">
-                          <div className="font-semibold tabular-nums text-[var(--text)]">{formatMoney(row.netRevenue)}</div>
-                          <div className="mt-1"><GoalChip value={row.netRevenuePct} /></div>
-                        </td>
-                        {columns.goals && <td className="px-3 py-3 tabular-nums text-[var(--text-secondary)]">{formatMoney(row.netRevenueGoal)}</td>}
-                        <td className="px-3 py-3">
-                          <div className="font-semibold tabular-nums text-[var(--text)]">{formatMoney(row.accessoryRevenue)}</div>
-                          <div className="mt-1"><GoalChip value={row.accessoryPct} /></div>
-                        </td>
-                        {columns.goals && <td className="px-3 py-3 tabular-nums text-[var(--text-secondary)]">{formatMoney(row.accessoryGoal)}</td>}
-                        <td className="px-3 py-3">
-                          <div className="font-semibold tabular-nums text-[var(--text)]">{formatNumber(row.totalPp)}</div>
-                          <div className="mt-1"><GoalChip value={row.ppPct} /></div>
-                        </td>
-                        {columns.products && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatNumber(row.vl)}</td>}
-                        {columns.products && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatNumber(row.bts)}</td>}
-                        {columns.products && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatNumber(row.hsi)}</td>}
-                        {columns.products && <td className="px-3 py-3 tabular-nums text-[var(--text)]">{formatNumber(row.visa)}</td>}
-                        <td className="px-3 py-3 text-right text-[var(--text-tertiary)]">
-                          <ChevronRight size={15} />
-                        </td>
-                      </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                {filteredRows.length > 0 && (
+                  <div className="hidden overflow-x-auto lg:block">
+                    <table className="w-full text-left text-sm">
+                      <thead className="text-xs text-[var(--text-secondary)]">
+                        <tr className="border-t border-[var(--border)]">
+                          <th className="w-12 py-2.5 pl-5 font-medium"><span className="sr-only">Compare</span></th>
+                          <SortHeader sort="overallScore" label="Store" {...{ sortKey, direction, setSort }} />
+                          <SortHeader sort="netRevenuePct" label="Net revenue" {...{ sortKey, direction, setSort }} />
+                          <SortHeader sort="accessoryPct" label="Accessories" {...{ sortKey, direction, setSort }} />
+                          <SortHeader sort="ppPct" label="Total PP" {...{ sortKey, direction, setSort }} />
+                          {columns.traffic && <SortHeader sort="traffic" label="Traffic" align="right" {...{ sortKey, direction, setSort }} />}
+                          {columns.postConv && <th className="px-3 py-2.5 text-right font-medium">Conv.</th>}
+                          {columns.products && ['VL', 'BTS', 'HSI', 'VISA'].map((label) => <th key={label} className="px-3 py-2.5 text-right font-medium">{label}</th>)}
+                          <th className="w-10" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredRows.map((row) => {
+                          const dealer = dealerInfoForRow(row)
+                          const isCurrentStore = normalizeStoreId(row.storeCode) === currentStoreId
+                          const openNoteCount = openNotesByStore.get(normalizeStoreId(row.storeCode)) ?? 0
+                          return (
+                            <tr
+                              key={row.store}
+                              ref={(element) => { rowRefs.current[normalizeStoreId(row.storeCode)] = element }}
+                              className={`cursor-pointer border-t border-[var(--border)] align-top ${isCurrentStore ? 'bg-[var(--accent-light)]' : 'hover:bg-[var(--reveal-bg)]'}`}
+                              onClick={() => setSelectedStore(row)}
+                              tabIndex={0}
+                              onKeyDown={(event) => handleRowKeyDown(event, row)}
+                            >
+                              <td className="py-3.5 pl-5">
+                                <CompareBox checked={compareStores.includes(row.store)} name={dealer.nickname} onToggle={() => toggleCompareStore(row)} />
+                              </td>
+                              <td className="px-3 py-3">
+                                <div className="flex items-baseline gap-3">
+                                  <span className="w-8 shrink-0 text-right font-display text-lg font-bold text-[var(--text)]">{row.overallRank}</span>
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2 font-semibold text-[var(--text)]">{dealer.nickname} <Movement value={row.movement} /></div>
+                                    <div className="text-xs text-[var(--text-secondary)]">{dealer.location}, {dealer.code}</div>
+                                    <div className="mt-1 flex gap-2 text-xs">
+                                      <Percent value={row.overallScore} />
+                                      {openNoteCount > 0 && <span className="text-[var(--text-secondary)]">{openNoteCount} open note{openNoteCount === 1 ? '' : 's'}</span>}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-3 py-3"><ScoreCell value={formatDollars(row.netRevenue)} goal={columns.goals ? formatDollars(row.netRevenueGoal) : undefined} percent={row.netRevenuePct} rank={row.netRevenueRank} /></td>
+                              <td className="px-3 py-3"><ScoreCell value={formatDollars(row.accessoryRevenue)} goal={columns.goals ? formatDollars(row.accessoryGoal) : undefined} percent={row.accessoryPct} rank={row.accessoryRank} /></td>
+                              <td className="px-3 py-3"><ScoreCell value={formatNumber(row.totalPp)} goal={columns.goals ? formatNumber(row.dortGoal) : undefined} percent={row.ppPct} rank={row.ppRank} /></td>
+                              {columns.traffic && <td className="px-3 py-3 text-right">{formatNumber(row.traffic)}</td>}
+                              {columns.postConv && <td className="px-3 py-3 text-right">{formatPercent(row.postConv)}</td>}
+                              {columns.products && [row.vl, row.bts, row.hsi, row.visa].map((value, index) => <td key={index} className="px-3 py-3 text-right">{formatNumber(value)}</td>)}
+                              <td className="py-3.5 pr-4 text-right text-[var(--text-tertiary)]"><ChevronRight size={16} className="inline" /></td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
-                <div className="district-mobile-ranking grid gap-3 p-3 lg:hidden">
-                  {filteredRows.length === 0 && (
-                    <div className="rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-10 text-center text-sm text-[var(--text-secondary)]">
-                      No stores match the current search and filters.
-                    </div>
-                  )}
+                <ul className="lg:hidden">
                   {filteredRows.map((row) => {
                     const dealer = dealerInfoForRow(row)
                     const isCurrentStore = normalizeStoreId(row.storeCode) === currentStoreId
-                    const openNoteCount = openNotesByStore.get(normalizeStoreId(row.storeCode)) ?? 0
-
                     return (
-                      <div
+                      <li
                         key={row.store}
-                        ref={(element) => { rowRefs.current[normalizeStoreId(row.storeCode)] = element }}
-                        className={`district-store-card rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-4 ${isCurrentStore ? 'is-current-store border-[var(--accent)]/50 bg-[var(--accent)]/10' : ''}`}
+                        ref={(element) => { cardRefs.current[normalizeStoreId(row.storeCode)] = element }}
+                        className={`flex border-t border-[var(--border)] ${isCurrentStore ? 'bg-[var(--accent-light)]' : ''}`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <button className="min-w-0 text-left" onClick={() => setSelectedStore(row)}>
-                            <div className="flex items-center gap-2">
-                              <RankPill rank={row.overallRank} />
-                              <MovementBadge movement={row.movement} />
-                              {isCurrentStore && <Badge color="#159bd7">Mine</Badge>}
-                              {openNoteCount > 0 && <Badge color="#c98408">{openNoteCount} note{openNoteCount === 1 ? '' : 's'}</Badge>}
-                            </div>
-                            <div className="mt-2 truncate text-sm font-semibold text-[var(--text)]">{dealer.nickname}</div>
-                            <div className="text-xs text-[var(--text-tertiary)]">{dealer.location} | {dealer.code}</div>
-                          </button>
-                          <button
-                            onClick={() => toggleCompareStore(row)}
-                            className={`h-8 rounded-md border px-2 text-xs font-bold transition-colors ${
-                              compareStores.includes(row.store)
-                                ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-tertiary)]'
-                            }`}
-                          >
-                            {compareStores.includes(row.store) ? 'Added' : 'Compare'}
-                          </button>
+                        <button type="button" onClick={() => setSelectedStore(row)} className="flex min-w-0 flex-1 gap-3 py-3.5 pl-4 text-left sm:pl-5">
+                          <span className="w-7 shrink-0 font-display text-xl font-bold leading-6 tabular-nums text-[var(--text)]">{row.overallRank}</span>
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center justify-between gap-3">
+                              <span className="flex min-w-0 items-center gap-1.5 font-semibold text-[var(--text)]"><span className="truncate">{dealer.nickname}</span> <Movement value={row.movement} /></span>
+                              <Percent value={row.overallScore} />
+                            </span>
+                            <span className="block truncate text-xs text-[var(--text-secondary)]">{dealer.location}, {dealer.code}</span>
+                            <span className="mt-2.5 grid grid-cols-3 gap-4 text-xs">
+                              {([['NR', row.netRevenuePct], ['ACC', row.accessoryPct], ['PP', row.ppPct]] as const).map(([label, value]) => (
+                                <span key={label}>
+                                  <span className="flex justify-between gap-1 text-[var(--text-secondary)]">{label} <Percent value={Math.round(value)} /></span>
+                                  <GoalBar percent={value} className="mt-1 h-1.5" />
+                                </span>
+                              ))}
+                            </span>
+                          </span>
+                        </button>
+                        <div className="flex shrink-0 items-start px-3 pt-2.5">
+                          <CompareBox checked={compareStores.includes(row.store)} name={dealer.nickname} onToggle={() => toggleCompareStore(row)} />
                         </div>
-                        <div className="district-mobile-metrics mt-4 grid grid-cols-3 gap-2">
-                          <div><div className="text-[10px] uppercase text-[var(--text-tertiary)]">NR</div><div className="mt-1"><GoalChip value={row.netRevenuePct} /></div></div>
-                          <div><div className="text-[10px] uppercase text-[var(--text-tertiary)]">ACC</div><div className="mt-1"><GoalChip value={row.accessoryPct} /></div></div>
-                          <div><div className="text-[10px] uppercase text-[var(--text-tertiary)]">PP</div><div className="mt-1"><GoalChip value={row.ppPct} /></div></div>
-                        </div>
-                        <div className="mt-3 text-xs text-[var(--text-secondary)]">{row.goalGapLabel}</div>
-                      </div>
+                      </li>
                     )
                   })}
-                </div>
-              </div>
-            </Card>
+                </ul>
+              </Panel>
+            )}
           </div>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, forwardRef } from 'react'
+import { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes, forwardRef, useId } from 'react'
 import { cn } from '../../lib/utils'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -10,11 +10,13 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, helperText, icon, suffix, className, ...rest }, ref) => {
+  ({ label, error, helperText, icon, suffix, className, id, ...rest }, ref) => {
+    const generatedId = useId()
+    const controlId = id ?? generatedId
     return (
       <div className="flex flex-col gap-1.5 w-full">
         {label && (
-          <label className="text-xs font-medium text-[var(--text-secondary)]">
+          <label htmlFor={controlId} className="text-sm font-medium text-[var(--text-secondary)]">
             {label}
           </label>
         )}
@@ -26,14 +28,15 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
           <input
             ref={ref}
+            id={controlId}
             className={cn(
               'ui-input w-full rounded-lg border bg-[var(--input-bg)] text-[var(--text)] placeholder:text-[var(--text-tertiary)]',
-              'text-sm px-3 h-10 transition-colors duration-150',
-              'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20',
+              'text-base sm:text-sm px-3 h-11 sm:h-10 transition-colors duration-150',
+              'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-accent/20',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               Boolean(icon) && 'pl-9',
               Boolean(suffix) && 'pr-9',
-              error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]/20',
+              error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-danger/20',
               className
             )}
             {...rest}
@@ -58,21 +61,24 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
   children: ReactNode
 }
 
-export function Select({ label, error, children, className, ...rest }: SelectProps) {
+export function Select({ label, error, children, className, id, ...rest }: SelectProps) {
+  const generatedId = useId()
+  const controlId = id ?? generatedId
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label className="text-xs font-medium text-[var(--text-secondary)]">
+        <label htmlFor={controlId} className="text-sm font-medium text-[var(--text-secondary)]">
           {label}
         </label>
       )}
       <select
+        id={controlId}
         className={cn(
           'ui-select w-full rounded-lg border bg-[var(--input-bg)] text-[var(--text)]',
-          'text-sm px-3 h-10 transition-colors duration-150 cursor-pointer',
-          'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20',
+          'text-base sm:text-sm px-3 h-11 sm:h-10 transition-colors duration-150 cursor-pointer',
+          'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-accent/20',
           '[&>option]:bg-[var(--surface-solid)] [&>option]:text-[var(--text)]',
-          error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]/20',
+          error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-danger/20',
           className
         )}
         {...rest}
@@ -90,22 +96,25 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   rows?: number
 }
 
-export function Textarea({ label, error, className, rows = 3, ...rest }: TextareaProps) {
+export function Textarea({ label, error, className, rows = 3, id, ...rest }: TextareaProps) {
+  const generatedId = useId()
+  const controlId = id ?? generatedId
   return (
     <div className="flex flex-col gap-1.5 w-full">
       {label && (
-        <label className="text-xs font-medium text-[var(--text-secondary)]">
+        <label htmlFor={controlId} className="text-sm font-medium text-[var(--text-secondary)]">
           {label}
         </label>
       )}
       <textarea
+        id={controlId}
         rows={rows}
         className={cn(
           'ui-textarea w-full rounded-lg border bg-[var(--input-bg)] text-[var(--text)] placeholder:text-[var(--text-tertiary)]',
-          'text-sm px-3 py-2.5 transition-colors duration-150',
-          'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/20',
+          'text-base sm:text-sm px-3 py-2.5 transition-colors duration-150',
+          'border-[var(--border)] hover:border-[var(--border-strong)] focus:border-[var(--accent)] focus:outline-none focus:ring-2 focus:ring-accent/20',
           'resize-none',
-          error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-[var(--status-danger)]/20',
+          error && 'border-[var(--status-danger)] focus:border-[var(--status-danger)] focus:ring-danger/20',
           className
         )}
         {...rest}

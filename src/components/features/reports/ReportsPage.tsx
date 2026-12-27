@@ -447,20 +447,18 @@ export function ReportsPage() {
   return (
     <div className="performance-suite reports-performance-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<FileText size={18} />}
-        eyebrow="Review and export"
         title="Reports"
-        description="Choose a reporting view, verify the latest snapshot, and prepare a print-ready document."
+        description="Pick a report, check the preview, then print"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <OrientationToggle compact />
             {mode !== 'commission' && (
               <Button size="sm" variant="secondary" icon={<RefreshCw size={13} />} loading={snapshotRunning} onClick={forceSnapshot}>
-                Force Snapshot
+                Save snapshot now
               </Button>
             )}
             <Button size="sm" variant="primary" icon={<Printer size={13} />} disabled={!previewHtml || loadingPreview} onClick={printPreview}>
-              Print Preview
+              Print preview
             </Button>
           </div>
         }
@@ -471,7 +469,7 @@ export function ReportsPage() {
           <div className="space-y-4">
             <Card className="space-y-3">
               <div>
-                <div className="text-sm font-semibold text-[var(--text)]">Report Setup</div>
+                <div className="text-sm font-semibold text-[var(--text)]">Report</div>
                 <div className="mt-1 text-xs text-[var(--text-tertiary)]">Choose a report and review it before printing.</div>
               </div>
               <Select label="Report" value={mode} onChange={(event) => setMode(event.target.value as ReportMode)}>
@@ -489,7 +487,7 @@ export function ReportsPage() {
             </Card>
 
             <Card>
-              <div className="text-xs font-semibold uppercase text-[var(--text-tertiary)]">Preview Status</div>
+              <div className="text-xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">Preview Status</div>
               <div className="mt-2 text-sm font-semibold text-[var(--text)]">{loadingPreview ? 'Building preview...' : previewHtml ? 'Ready to print' : 'No report available'}</div>
               <div className="mt-1 text-xs text-[var(--text-secondary)]">
                 {mode === 'commission'

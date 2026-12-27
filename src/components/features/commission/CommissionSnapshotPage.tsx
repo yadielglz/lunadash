@@ -1,31 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  BadgeDollarSign,
   CalendarDays,
-  CheckCircle2,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock3,
-  DollarSign,
-  LayoutGrid,
-  LockKeyhole,
-  Pencil,
   Plus,
   RefreshCw,
-  StickyNote,
   Target,
-  Table2,
   Trash2,
-  TrendingUp,
   Users,
-  Zap,
 } from 'lucide-react'
 import { Button } from '../../ui/Button'
-import { Card } from '../../ui/Card'
 import { Input, Select, Textarea } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
-import { EmptyState, ModuleHeader } from '../../ui/ModulePrimitives'
+import { EmptyState, ModuleHeader, SegmentedControl } from '../../ui/ModulePrimitives'
 import { useCommissionSnapshotStore, type CommissionSnapshot } from '../../../store/commissionSnapshotStore'
 import { useUiStore } from '../../../store/uiStore'
 import { useScheduleStore, type Employee } from '../../../store/scheduleStore'
@@ -72,7 +60,7 @@ const BOARD_METRICS: Array<{
   { key: 'accessories', goalKey: 'accessoryGoal', label: 'Accessory', shortLabel: 'Acc', money: true },
   { key: 'revenue', goalKey: 'revenueGoal', label: 'Revenue', shortLabel: 'Rev', money: true },
   { key: 'vaf', goalKey: 'vafGoal', label: 'VAF', shortLabel: 'VAF', money: true },
-  { key: 'voiceLines', goalKey: 'voiceLinesGoal', label: 'Voice Lines', shortLabel: 'Voice' },
+  { key: 'voiceLines', goalKey: 'voiceLinesGoal', label: 'Voice lines', shortLabel: 'Voice' },
   { key: 'bts', goalKey: 'btsGoal', label: 'BTS', shortLabel: 'BTS' },
 ]
 
@@ -123,16 +111,16 @@ function progressTone(value: number | null) {
     bar: 'bg-[var(--surface-3)]',
   }
   if (value >= 100) return {
-    text: 'text-emerald-500',
-    bar: 'bg-emerald-500',
+    text: 'text-[var(--status-good-text)]',
+    bar: 'bg-[var(--status-good)]',
   }
   if (value >= 80) return {
-    text: 'text-amber-500',
-    bar: 'bg-amber-500',
+    text: 'text-[var(--status-warn-text)]',
+    bar: 'bg-[var(--status-warn)]',
   }
   return {
-    text: 'text-red-500',
-    bar: 'bg-red-500',
+    text: 'text-[var(--status-danger-text)]',
+    bar: 'bg-[var(--status-danger)]',
   }
 }
 
@@ -281,7 +269,7 @@ function handleNotesEditorKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement
 
 function SavedCheck({ show }: { show: boolean }) {
   if (!show) return null
-  return <Check size={13} className="text-emerald-500" />
+  return <Check size={13} className="text-[var(--status-good-text)]" />
 }
 
 function ProgressBar({ value }: { value: number | null }) {
@@ -289,62 +277,26 @@ function ProgressBar({ value }: { value: number | null }) {
   const width = value === null ? 0 : Math.min(100, Math.max(0, value))
 
   return (
-    <div className="mt-2 h-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
+    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
       <div className={cn('h-full rounded-full transition-all duration-300', tone.bar)} style={{ width: `${width}%` }} />
     </div>
   )
 }
 
-function StatusPill({ value, label }: { value: number | null; label: string }) {
-  const tone = progressTone(value)
-
+function MetricCardFrame({ children }: { children: React.ReactNode }) {
   return (
-    <span className={cn(
-      'inline-flex h-6 max-w-full shrink-0 items-center rounded-md border px-2 text-[11px] font-semibold tabular-nums',
-      value === null
-        ? 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)]'
-        : value >= 100
-          ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-500'
-          : value >= 80
-            ? 'border-amber-500/20 bg-amber-500/10 text-amber-500'
-            : 'border-red-500/20 bg-red-500/10 text-red-500'
-    )}>
-      <span className={cn('shrink-0', tone.text)}>{formatGoalPercent(value)}</span>
-      <span className="ml-1 min-w-0 truncate text-[var(--text-tertiary)]">{label}</span>
-    </span>
-  )
-}
-
-function MetricCardFrame({
-  children,
-  status,
-  featured = false,
-}: {
-  children: React.ReactNode
-  status: number | null
-  featured?: boolean
-}) {
-  const tone = progressTone(status)
-
-  return (
-    <div className={cn(
-      'relative flex min-h-[116px] flex-col justify-between overflow-hidden rounded-lg border bg-[var(--surface-solid)] p-2.5 shadow-[inset_0_1px_rgba(255,255,255,0.08)] transition-colors sm:min-h-[128px] sm:p-3',
-      featured ? 'border-[var(--accent)]/25' : 'border-[var(--border)]'
-    )}>
-      <div className={cn('absolute inset-x-0 top-0 h-0.5', tone.bar)} />
+    <div className="flex min-w-0 flex-col justify-between px-4 py-3">
       {children}
     </div>
   )
 }
 
 function MetricSummary({
-  icon,
   label,
   value,
   detail,
   status,
 }: {
-  icon: React.ReactNode
   label: string
   value: string
   detail: string
@@ -353,22 +305,15 @@ function MetricSummary({
   const tone = progressTone(status)
 
   return (
-    <Card className="!rounded-lg !p-3 shadow-[inset_0_1px_rgba(255,255,255,0.08)]">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{label}</div>
-          <div className="mt-0.5 truncate text-2xl font-semibold tabular-nums text-[var(--text)]">{value}</div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-            <span className={`font-semibold tabular-nums ${tone.text}`}>{formatGoalPercent(status)}</span>
-            <span className="text-[var(--text-tertiary)]">{detail}</span>
-          </div>
-          <ProgressBar value={status} />
-        </div>
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[var(--accent)]/10 text-[var(--accent)]">
-          {icon}
-        </span>
+    <div className="min-w-0 px-4 py-3">
+      <div className="text-sm text-[var(--text-secondary)]">{label}</div>
+      <div className="mt-0.5 font-display text-xl font-bold tabular-nums text-[var(--text)]">{value}</div>
+      <ProgressBar value={status} />
+      <div className="mt-1.5 text-xs text-[var(--text-secondary)]">
+        <span className={`mr-1.5 font-semibold tabular-nums ${tone.text}`}>{formatGoalPercent(status)}</span>
+        {detail}
       </div>
-    </Card>
+    </div>
   )
 }
 
@@ -402,7 +347,7 @@ function NumberEditor({
       onKeyDown={handleNumberEditorKeyDown}
       className={cn(
         'h-9 text-center tabular-nums',
-        saved && 'border-emerald-500/50 focus:border-emerald-500',
+        saved && 'border-[var(--status-good-border)] focus:border-[var(--status-good-border)]',
         className
       )}
       suffix={<SavedCheck show={saved} />}
@@ -429,24 +374,24 @@ function MetricCell({
   const percentToGoal = goalPercent(actual, goal)
 
   return (
-    <MetricCardFrame status={percentToGoal}>
+    <MetricCardFrame>
       <div>
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">{metric.label}</div>
-            <div className="mt-0.5 truncate text-xl font-semibold tabular-nums text-[var(--text)]">
+            <div className="text-sm text-[var(--text-secondary)]">{metric.label}</div>
+            <div className="mt-0.5 truncate font-display text-lg font-bold tabular-nums text-[var(--text)]">
               {formatMetricValue(actual, metric.money)}
             </div>
           </div>
-          <StatusPill value={percentToGoal} label="goal" />
+          <span className={cn("text-sm font-semibold tabular-nums", progressTone(percentToGoal).text)}>{formatGoalPercent(percentToGoal)}</span>
         </div>
         <ProgressBar value={percentToGoal} />
       </div>
 
-      <div className="mt-3">
+      <div className="mt-2">
         {canEdit ? (
           <div>
-            <div className="mb-1.5 grid grid-cols-2 gap-2 text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
+            <div className="mb-1.5 grid grid-cols-2 gap-2 text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">
               <span>Actual</span>
               <span>Goal</span>
             </div>
@@ -470,10 +415,9 @@ function MetricCell({
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 rounded-md bg-[var(--surface-2)] px-2 py-1.5">
-            <span className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Goal</span>
-            <span className="truncate text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-              {goal ? formatMetricValue(goal, metric.money) : '-'}
+          <div className="text-xs tabular-nums text-[var(--text-secondary)]">
+            Goal <span>
+              {goal ? formatMetricValue(goal, metric.money) : 'not set'}
             </span>
           </div>
         )}
@@ -497,22 +441,22 @@ function CommissionCell({
   const missed = Math.max(0, snapshot.commissionOpportunity - snapshot.commission)
 
   return (
-    <MetricCardFrame status={capture} featured>
+    <MetricCardFrame>
       <div>
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <div className="min-w-0">
-            <div className="text-[10px] font-semibold uppercase text-[var(--accent)]">Commission</div>
-            <div className="mt-0.5 truncate text-xl font-semibold tabular-nums text-[var(--text)]">{formatMoney(snapshot.commission)}</div>
+            <div className="text-sm text-[var(--text-secondary)]">Commission</div>
+            <div className="mt-0.5 truncate font-display text-lg font-bold tabular-nums text-[var(--text)]">{formatMoney(snapshot.commission)}</div>
           </div>
-          <StatusPill value={capture} label="cap" />
+          <span className={cn("text-sm font-semibold tabular-nums", progressTone(capture).text)}>{formatGoalPercent(capture)}</span>
         </div>
         <ProgressBar value={capture} />
       </div>
 
-      <div className="mt-3">
+      <div className="mt-2">
         {canEdit ? (
           <div>
-            <div className="mb-1.5 grid grid-cols-2 gap-2 text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
+            <div className="mb-1.5 grid grid-cols-2 gap-2 text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">
               <span>Paid</span>
               <span>Opp</span>
             </div>
@@ -535,24 +479,14 @@ function CommissionCell({
               />
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 rounded-md bg-[var(--surface-2)] px-2 py-1.5">
-              <span className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Open</span>
+              <span className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">Open</span>
               <span className="truncate text-xs font-semibold tabular-nums text-[var(--text-secondary)]">{missed ? formatMoney(missed) : '-'}</span>
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <div className="rounded-md bg-[var(--surface-2)] px-2 py-1.5">
-              <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Opp</div>
-              <div className="truncate text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-                {snapshot.commissionOpportunity ? formatMoney(snapshot.commissionOpportunity) : '-'}
-              </div>
-            </div>
-            <div className="rounded-md bg-[var(--surface-2)] px-2 py-1.5">
-              <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Open</div>
-              <div className="truncate text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
-                {missed ? formatMoney(missed) : '-'}
-              </div>
-            </div>
+          <div className="text-xs tabular-nums text-[var(--text-secondary)]">
+            {snapshot.commissionOpportunity ? `Opportunity ${formatMoney(snapshot.commissionOpportunity)}` : 'No opportunity set'}
+            {missed > 0 && <span className="block">{formatMoney(missed)} open</span>}
           </div>
         )}
       </div>
@@ -590,7 +524,7 @@ function BulkEntryTable({
     <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface-2)]">
       <div className="overflow-x-auto">
         <table className="min-w-[1320px] border-separate border-spacing-0 text-left text-xs">
-          <thead className="bg-[var(--surface-solid)] text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
+          <thead className="bg-[var(--surface-solid)] text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">
             <tr>
               <th className="sticky left-0 z-20 w-56 border-b border-r border-[var(--border)] bg-[var(--surface-solid)] px-3 py-2">Rep</th>
               {tableFields.map((item) => (
@@ -608,7 +542,7 @@ function BulkEntryTable({
               const notesSaved = savedField === saveFieldId(snapshot.id, 'notes')
 
               return (
-                <tr key={snapshot.id} className="odd:bg-[var(--surface)]/35">
+                <tr key={snapshot.id} className="odd:bg-surface/35">
                   <td className="sticky left-0 z-10 border-r border-t border-[var(--border)] bg-[var(--surface-solid)] px-2 py-2 align-top">
                     {canEdit ? (
                       <div className="relative">
@@ -617,7 +551,7 @@ function BulkEntryTable({
                           data-commission-editor="true"
                           value={snapshot.employeeName}
                           onChange={(event) => onUpdateRow(snapshot, { employeeName: event.target.value }, saveFieldId(snapshot.id, 'employeeName'))}
-                          className={cn('h-8 pr-8 text-xs', nameSaved && 'border-emerald-500/50 focus:border-emerald-500')}
+                          className={cn('h-8 pr-8 text-xs', nameSaved && 'border-[var(--status-good-border)] focus:border-[var(--status-good-border)]')}
                         >
                           {snapshot.employeeName && !commissionableEmployees.some((employee) => employee.name === snapshot.employeeName) && (
                             <option value={snapshot.employeeName}>{snapshot.employeeName}</option>
@@ -635,7 +569,7 @@ function BulkEntryTable({
                     ) : (
                       <div className="truncate py-1 text-sm font-semibold text-[var(--text)]">{snapshot.employeeName || '-'}</div>
                     )}
-                    <div className="mt-1 text-[10px] text-[var(--text-tertiary)]">
+                    <div className="mt-1 text-2xs text-[var(--text-tertiary)]">
                       Capture {formatGoalPercent(capturePercent(snapshot.commission, snapshot.commissionOpportunity))}
                     </div>
                   </td>
@@ -670,7 +604,7 @@ function BulkEntryTable({
                           onKeyDown={handleNotesEditorKeyDown}
                           className={cn(
                             'min-h-8 min-w-[16rem] resize-y px-2 py-1.5 text-xs',
-                            notesSaved && 'border-emerald-500/50 focus:border-emerald-500'
+                            notesSaved && 'border-[var(--status-good-border)] focus:border-[var(--status-good-border)]'
                           )}
                           placeholder="Notes"
                         />
@@ -710,23 +644,12 @@ function RepCoachStrip({ snapshot }: { snapshot: CommissionSnapshot }) {
   const topGap = goals
     .filter((item) => (item.percent ?? 0) < 100)
     .sort((a, b) => (a.percent ?? 0) - (b.percent ?? 0))[0]
-  const capture = capturePercent(snapshot.commission, snapshot.commissionOpportunity)
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-      <span className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 font-semibold">
-        <CheckCircle2 size={12} className={hitCount === goals.length && goals.length > 0 ? 'text-emerald-500' : 'text-[var(--text-tertiary)]'} />
-        {hitCount}/{goals.length || BOARD_METRICS.length} goals
-      </span>
-      <span className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 font-semibold">
-        <Zap size={12} className="text-[var(--accent)]" />
-        Capture {formatGoalPercent(capture)}
-      </span>
-      <span className="inline-flex h-7 items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 font-semibold">
-        <Target size={12} className="text-amber-500" />
-        {topGap ? `Coach ${topGap.label}` : 'On pace'}
-      </span>
-    </div>
+    <p className="text-xs tabular-nums text-[var(--text-secondary)]">
+      {hitCount} of {goals.length || BOARD_METRICS.length} goals met.{' '}
+      {topGap ? <span className="font-medium text-[var(--status-warn-text)]">Coach {topGap.label}.</span> : goals.length > 0 ? 'On pace.' : ''}
+    </p>
   )
 }
 
@@ -737,7 +660,6 @@ function RepHeader({
   onUpdate,
   onRemove,
   savedField,
-  compact = false,
 }: {
   snapshot: CommissionSnapshot
   canEdit: boolean
@@ -745,30 +667,23 @@ function RepHeader({
   onUpdate: (updates: Partial<CommissionSnapshot>, savedId?: SaveFieldId) => void
   onRemove: () => void
   savedField: SaveFieldId
-  compact?: boolean
 }) {
   const nameSaved = savedField === saveFieldId(snapshot.id, 'employeeName')
 
   return (
-    <div className={cn(
-      'rounded-lg border border-[var(--border)] bg-[var(--surface-solid)] shadow-[inset_0_1px_rgba(255,255,255,0.08)]',
-      compact ? 'p-3' : 'p-2.5'
-    )}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--accent)]/20 bg-[var(--accent)]/10 text-sm font-semibold text-[var(--accent)]">
-            {initialsForName(snapshot.employeeName)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">Rep</div>
-            {canEdit ? (
-              <div className="relative mt-1">
+    <div className="flex items-center gap-3 px-4 pt-3.5">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-light)] text-sm font-bold text-[var(--accent)]">
+        {initialsForName(snapshot.employeeName)}
+      </div>
+      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
+        {canEdit ? (
+              <div className="relative mb-1 sm:mb-0 sm:w-64">
                 <Select
                   aria-label="Rep name"
                   data-commission-editor="true"
                   value={snapshot.employeeName}
                   onChange={(event) => onUpdate({ employeeName: event.target.value }, saveFieldId(snapshot.id, 'employeeName'))}
-                  className={cn('h-9 pr-8', nameSaved && 'border-emerald-500/50 focus:border-emerald-500')}
+                  className={cn('h-9 pr-8', nameSaved && 'border-[var(--status-good-border)] focus:border-[var(--status-good-border)]')}
                 >
                   {snapshot.employeeName && !commissionableEmployees.some((employee) => employee.name === snapshot.employeeName) && (
                     <option value={snapshot.employeeName}>{snapshot.employeeName}</option>
@@ -783,18 +698,16 @@ function RepHeader({
                   <SavedCheck show={nameSaved} />
                 </span>
               </div>
-            ) : (
-              <div className="mt-0.5 truncate text-sm font-semibold text-[var(--text)]">{snapshot.employeeName || '-'}</div>
-            )}
-          </div>
-        </div>
-        {canEdit && (
-          <Button size="icon" variant="danger" onClick={onRemove} aria-label="Remove row" className="h-9 w-9">
-            <Trash2 size={15} />
-          </Button>
+        ) : (
+          <div className="truncate text-base font-bold text-[var(--text)]">{snapshot.employeeName || '-'}</div>
         )}
+        <RepCoachStrip snapshot={snapshot} />
       </div>
-      <RepCoachStrip snapshot={snapshot} />
+      {canEdit && (
+        <Button size="icon" variant="ghost" onClick={onRemove} aria-label={`Remove ${snapshot.employeeName || 'row'}`}>
+          <Trash2 size={16} />
+        </Button>
+      )}
     </div>
   )
 }
@@ -949,8 +862,7 @@ export function CommissionSnapshotPage() {
 
     return [
       {
-        icon: <BadgeDollarSign size={17} />,
-        label: 'Commission Capture',
+        label: 'Commission capture',
         value: summaryMode === 'need'
           ? formatMoney(Math.max(0, totals.totalCommissionOpportunity - totals.totalCommission))
           : formatGoalPercent(capturePercent(
@@ -964,35 +876,30 @@ export function CommissionSnapshotPage() {
         ),
       },
       {
-        icon: <TrendingUp size={17} />,
         label: 'Accessory',
         value: valueFor(totals.totalAccessories, mtdTotals.accessories, eomDailyNeed(mtdTotals.accessories, totals.totalAccessoryGoal, selectedDate), true),
         detail: details,
         status: goalPercent(totals.totalAccessories, totals.totalAccessoryGoal),
       },
       {
-        icon: <DollarSign size={17} />,
         label: 'Revenue Avg',
         value: valueFor(totals.averageRevenue, mtdTotals.revenue, eomDailyNeed(mtdTotals.revenue, totals.totalRevenueGoal, selectedDate), true),
         detail: details,
         status: goalPercent(totals.totalRevenue, totals.totalRevenueGoal),
       },
       {
-        icon: <Users size={17} />,
-        label: 'Voice Lines',
+        label: 'Voice lines',
         value: valueFor(totals.totalVoiceLines, mtdTotals.voiceLines, eomDailyNeed(mtdTotals.voiceLines, totals.totalVoiceLinesGoal, selectedDate)),
         detail: details,
         status: goalPercent(totals.totalVoiceLines, totals.totalVoiceLinesGoal),
       },
       {
-        icon: <Target size={17} />,
         label: 'VAF Avg',
         value: valueFor(totals.averageVaf, mtdTotals.vaf, eomDailyNeed(mtdTotals.vaf, totals.totalVafGoal, selectedDate), true),
         detail: details,
         status: goalPercent(totals.totalVaf, totals.totalVafGoal),
       },
       {
-        icon: <Target size={17} />,
         label: 'BTS',
         value: valueFor(totals.totalBts, mtdTotals.bts, eomDailyNeed(mtdTotals.bts, totals.totalBtsGoal, selectedDate)),
         detail: details,
@@ -1108,58 +1015,40 @@ export function CommissionSnapshotPage() {
   return (
     <div className="performance-suite commission-performance-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<BadgeDollarSign size={19} />}
-        eyebrow="Earnings and coaching"
-        title="Commission Snapshot"
-        description="Capture daily commission progress, attach-rate goals, and coaching notes for the store board."
-        meta={
-          <div className="flex flex-wrap items-center gap-2">
-              <span className={cn(
-                'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase',
-                canEdit
-                  ? 'border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]'
-                  : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-tertiary)]'
-              )}>
-                {canEdit ? <Pencil size={12} /> : <LockKeyhole size={12} />}
-                {canEdit ? 'Editable' : 'Read-only'}
-              </span>
-              {(lastSavedAt || visibleSnapshots[0]?.updatedAt) && (
-                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
-                  <Clock3 size={12} />
-                  Updated {formatTimeLabel(lastSavedAt || visibleSnapshots[0]?.updatedAt)}
-                </span>
-              )}
-          </div>
-        }
+        title="Commissions"
+        meta={[
+          formatDateLabel(selectedDate, { weekday: 'long', month: 'short', day: 'numeric' }),
+          (lastSavedAt || visibleSnapshots[0]?.updatedAt) && `updated ${formatTimeLabel(lastSavedAt || visibleSnapshots[0]?.updatedAt)}`,
+          !canEdit && 'read-only',
+        ].filter(Boolean).join(', ')}
         actions={
-          <div className="flex flex-col gap-2 md:flex-row md:items-end">
-            <div className="flex items-end gap-2">
+          <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center lg:justify-end">
+            <div className="flex items-center gap-1.5">
               <Button size="icon" variant="secondary" onClick={() => setSelectedDate(addDays(selectedDate, -1))} aria-label="Previous day">
                 <ChevronLeft size={15} />
               </Button>
-              <Input
-                label="Snapshot Date"
+              <div className="w-40"><Input
+                aria-label="Board date"
                 type="date"
                 value={selectedDate}
                 onChange={(event) => setSelectedDate(event.target.value || todayKey())}
-                className="w-full md:w-44"
-              />
+              /></div>
               <Button size="icon" variant="secondary" onClick={() => setSelectedDate(addDays(selectedDate, 1))} aria-label="Next day">
                 <ChevronRight size={15} />
               </Button>
             </div>
-            <Select
-              label="Saved Dates"
+            <div className="w-full md:w-40"><Select
+              aria-label="Saved boards"
               value={selectedDate}
               onChange={(event) => setSelectedDate(event.target.value)}
-              className="w-full md:w-48"
+              
             >
               {dates.map((date) => (
                 <option key={date} value={date}>
                   {formatDateLabel(date)}
                 </option>
               ))}
-            </Select>
+            </Select></div>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" icon={<RefreshCw size={15} />} loading={refreshing} onClick={refreshSnapshots}>
                 Refresh
@@ -1167,13 +1056,13 @@ export function CommissionSnapshotPage() {
               {canEdit && (
                 <>
                 <Button variant="accent" icon={<Target size={15} />} onClick={openGoalModal}>
-                  Store Goals
+                  Store goals
                 </Button>
                 <Button variant="secondary" icon={<Users size={15} />} onClick={addMissingRows} disabled={missingEmployeeCount <= 0}>
-                  Add Team
+                  Add team
                 </Button>
                 <Button variant="primary" icon={<Plus size={15} />} onClick={addRow} disabled={commissionableEmployees.length === 0}>
-                  Add Row
+                  Add row
                 </Button>
                 </>
               )}
@@ -1182,64 +1071,29 @@ export function CommissionSnapshotPage() {
         }
       />
 
-      <div className="performance-content flex-1 overflow-y-auto p-4">
-        <div className="performance-board-toolbar mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-xs font-semibold uppercase text-[var(--text-tertiary)]">
-            {formatDateLabel(selectedDate, { weekday: 'long', month: 'short', day: 'numeric' })} board
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-grid grid-cols-3 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1">
-              {([
-                ['daily', 'Today'],
-                ['mtd', 'MTD'],
-                ['need', 'Need/day'],
-              ] as Array<[SummaryMode, string]>).map(([mode, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setSummaryMode(mode)}
-                  className={cn(
-                    'h-8 rounded-md px-3 text-xs font-semibold transition-colors',
-                    summaryMode === mode
-                      ? 'bg-[var(--accent)] text-white shadow-[0_8px_20px_var(--accent-glow)]'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]'
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {canEdit && (
-              <div className="inline-grid grid-cols-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-1">
-                {([
-                  ['cards', 'Cards', <LayoutGrid size={13} />],
-                  ['table', 'Table', <Table2 size={13} />],
-                ] as Array<[EntryView, string, React.ReactNode]>).map(([view, label, icon]) => (
-                  <button
-                    key={view}
-                    type="button"
-                    onClick={() => setEntryView(view)}
-                    className={cn(
-                      'inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-semibold transition-colors',
-                      entryView === view
-                        ? 'bg-[var(--accent)] text-white shadow-[0_8px_20px_var(--accent-glow)]'
-                        : 'text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]'
-                    )}
-                  >
-                    {icon}
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+      <div className="performance-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <SegmentedControl
+            label="Store totals"
+            value={summaryMode}
+            onChange={setSummaryMode}
+            options={[{ value: 'daily', label: 'Day' }, { value: 'mtd', label: 'Month to date' }, { value: 'need', label: 'Needed per day' }]}
+          />
+          {canEdit && (
+            <SegmentedControl
+              label="Entry layout"
+              className="ml-auto"
+              value={entryView}
+              onChange={setEntryView}
+              options={[{ value: 'cards', label: 'Cards' }, { value: 'table', label: 'Table' }]}
+            />
+          )}
         </div>
 
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <div className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] py-1 md:grid-cols-3 xl:grid-cols-6">
           {summaryCards.map((card) => (
             <MetricSummary
               key={card.label}
-              icon={card.icon}
               label={card.label}
               value={card.value}
               detail={card.detail}
@@ -1247,13 +1101,6 @@ export function CommissionSnapshotPage() {
             />
           ))}
         </div>
-
-        {!canEdit && (
-          <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--text-secondary)]">
-            <LockKeyhole size={14} className="text-[var(--accent)]" />
-            Admin or District Manager updates this board. Your view is read-only.
-          </div>
-        )}
 
         {canEdit && commissionableEmployees.length === 0 && (
           <div className="mb-4 flex items-center gap-2 rounded-lg border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] px-3 py-2 text-xs text-[var(--status-warn-text)]">
@@ -1278,89 +1125,46 @@ export function CommissionSnapshotPage() {
               const notesSaved = savedField === saveFieldId(snapshot.id, 'notes')
 
               return (
-            <div key={snapshot.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-2.5 shadow-[inset_0_1px_rgba(255,255,255,0.06)]">
-              <div className="md:hidden">
-                <RepHeader
-                  snapshot={snapshot}
-                  canEdit={canEdit}
-                  commissionableEmployees={commissionableEmployees}
-                  onUpdate={(updates, savedId) => updateRow(snapshot, updates, savedId)}
-                  onRemove={() => removeSnapshot(snapshot.id)}
-                  savedField={savedField}
-                  compact
-                />
-
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <div className="col-span-2">
-                    <CommissionCell snapshot={snapshot} canEdit={canEdit} onUpdateNumber={updateNumber} savedField={savedField} />
-                  </div>
-                  {BOARD_METRICS.map((metric) => (
-                    <MetricCell
-                      key={metric.key}
-                      snapshot={snapshot}
-                      metric={metric}
-                      canEdit={canEdit}
-                      onUpdateNumber={updateNumber}
-                      savedField={savedField}
-                    />
-                  ))}
-                </div>
+            <section key={snapshot.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              <RepHeader
+                snapshot={snapshot}
+                canEdit={canEdit}
+                commissionableEmployees={commissionableEmployees}
+                onUpdate={(updates, savedId) => updateRow(snapshot, updates, savedId)}
+                onRemove={() => removeSnapshot(snapshot.id)}
+                savedField={savedField}
+              />
+              <div className={cn('grid grid-cols-2 md:grid-cols-3', canEdit ? '2xl:grid-cols-6' : 'xl:grid-cols-6')}>
+                <CommissionCell snapshot={snapshot} canEdit={canEdit} onUpdateNumber={updateNumber} savedField={savedField} />
+                {BOARD_METRICS.map((metric) => (
+                  <MetricCell
+                    key={metric.key}
+                    snapshot={snapshot}
+                    metric={metric}
+                    canEdit={canEdit}
+                    onUpdateNumber={updateNumber}
+                    savedField={savedField}
+                  />
+                ))}
               </div>
-
-              <div className="hidden overflow-x-auto md:block">
-                <div className="grid min-w-[1160px] grid-cols-[236px_172px_repeat(5,minmax(144px,1fr))] gap-2">
-                  <div className="sticky left-0 z-10">
-                    <RepHeader
-                      snapshot={snapshot}
-                      canEdit={canEdit}
-                      commissionableEmployees={commissionableEmployees}
-                      onUpdate={(updates, savedId) => updateRow(snapshot, updates, savedId)}
-                      onRemove={() => removeSnapshot(snapshot.id)}
-                      savedField={savedField}
-                    />
-                  </div>
-
-                  <CommissionCell snapshot={snapshot} canEdit={canEdit} onUpdateNumber={updateNumber} savedField={savedField} />
-
-                  {BOARD_METRICS.map((metric) => (
-                    <MetricCell
-                      key={metric.key}
-                      snapshot={snapshot}
-                      metric={metric}
-                      canEdit={canEdit}
-                      onUpdateNumber={updateNumber}
-                      savedField={savedField}
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-2 rounded-lg border border-[var(--border)] bg-[var(--surface-solid)]/80 p-2.5">
-                <div className="mb-1.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
-                    <StickyNote size={12} />
-                    Notes
-                  </div>
-                  <SavedCheck show={notesSaved} />
-                </div>
-                {canEdit ? (
+              {canEdit ? (
+                <div className="relative px-4 pb-4 pt-1">
                   <Textarea
                     aria-label={`${snapshot.employeeName || 'Rep'} notes`}
                     data-commission-editor="true"
                     defaultValue={snapshot.notes}
-                    rows={2}
+                    rows={1}
                     onBlur={(event) => updateRow(snapshot, { notes: event.target.value }, saveFieldId(snapshot.id, 'notes'))}
                     onKeyDown={handleNotesEditorKeyDown}
-                    placeholder="Add coaching context, promo notes, traffic, or follow-up..."
-                    className={cn('min-h-[58px]', notesSaved && 'border-emerald-500/50 focus:border-emerald-500')}
+                    placeholder="Coaching notes, promos, follow-ups"
+                    className={cn(notesSaved && 'border-[var(--status-good-border)] focus:border-[var(--status-good-border)]')}
                   />
-                ) : (
-                  <div className="min-h-[38px] whitespace-pre-wrap text-sm text-[var(--text-secondary)]">
-                    {snapshot.notes || 'No notes.'}
-                  </div>
-                )}
-              </div>
-            </div>
+                  <span className="pointer-events-none absolute right-7 top-4"><SavedCheck show={notesSaved} /></span>
+                </div>
+              ) : snapshot.notes && (
+                <p className="whitespace-pre-wrap border-t border-[var(--border)] px-4 py-3 text-sm text-[var(--text-secondary)]">{snapshot.notes}</p>
+              )}
+            </section>
               )
             })}
           </div>
@@ -1374,13 +1178,13 @@ export function CommissionSnapshotPage() {
               action={canEdit && commissionableEmployees.length > 0 ? (
                 <div className="mt-4 flex justify-center gap-2">
                   <Button variant="accent" icon={<Target size={15} />} onClick={openGoalModal}>
-                    Store Goals
+                    Store goals
                   </Button>
                   <Button variant="secondary" icon={<Users size={15} />} onClick={addMissingRows}>
-                    Add Team
+                    Add team
                   </Button>
                   <Button variant="primary" icon={<Plus size={15} />} onClick={addRow}>
-                    Add Row
+                    Add row
                   </Button>
                 </div>
               ) : undefined}
@@ -1388,7 +1192,7 @@ export function CommissionSnapshotPage() {
           )}
       </div>
 
-      <Modal open={goalModalOpen} onClose={() => setGoalModalOpen(false)} title="Store Commission Goals" size="md">
+      <Modal open={goalModalOpen} onClose={() => setGoalModalOpen(false)} title="Store commission goals" size="md">
         <div className="space-y-4">
           <p className="text-sm text-[var(--text-secondary)]">
             These goals apply to this store's new rows and update existing rows only when that rep goal is blank or still matches the previous store default.
@@ -1420,7 +1224,7 @@ export function CommissionSnapshotPage() {
               Cancel
             </Button>
             <Button variant="primary" icon={<Target size={15} />} onClick={saveStoreGoals}>
-              Save Goals
+              Save goals
             </Button>
           </div>
         </div>

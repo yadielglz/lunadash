@@ -67,7 +67,7 @@ export function Modal({ open, onClose, title, subtitle, children, className, con
           transition={{ duration: 0.15 }}
         >
           <div
-            className="absolute inset-0 bg-black/55 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-black/50"
             onClick={onClose}
           />
 
@@ -79,7 +79,7 @@ export function Modal({ open, onClose, title, subtitle, children, className, con
             aria-label={title ? undefined : (ariaLabel ?? 'Dialog')}
             tabIndex={-1}
             className={cn(
-              'relative w-full rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] border border-[var(--border-strong)] shadow-[var(--shadow-modal)] overflow-hidden flex flex-col outline-none',
+              'relative w-full rounded-t-2xl sm:rounded-2xl bg-[var(--surface)] shadow-[var(--shadow-modal)] overflow-hidden flex flex-col outline-none',
               sizes[size],
               'max-h-[92dvh] sm:max-h-[86dvh]',
               className
@@ -99,14 +99,14 @@ export function Modal({ open, onClose, title, subtitle, children, className, con
                 contentScrolled && 'shadow-sm'
               )}>
                 <div className="min-w-0 pr-3">
-                  <h2 id={titleId} className="text-base font-bold text-[var(--text)] tracking-tight truncate">{title}</h2>
+                  <h2 id={titleId} className="truncate text-lg font-bold text-[var(--text)]">{title}</h2>
                   {subtitle && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{subtitle}</p>}
                 </div>
                 <button
                   type="button"
                   onClick={onClose}
                   aria-label="Close dialog"
-                  className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]"
+                  className="-mr-2 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]"
                 >
                   <X size={18} />
                 </button>

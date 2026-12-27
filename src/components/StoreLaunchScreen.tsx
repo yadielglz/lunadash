@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { AlertTriangle, Building2, KeyRound, Loader2, LockKeyhole, Monitor, ShieldCheck, Smartphone, Store, Tag, Wifi } from 'lucide-react'
+import { AlertTriangle, Loader2, Monitor, ShieldCheck, Smartphone } from 'lucide-react'
 import {
   dbAuthenticateAccess,
   dbCreateKioskEnrollment,
@@ -32,18 +32,6 @@ function isValidLoginCode(value: string) {
   return /^[A-Z0-9_-]{2,20}$/i.test(value) || value.trim().toLowerCase() === 'admin'
 }
 
-function AccessStat({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2.5">
-      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase text-[var(--text-tertiary)]">
-        {icon}
-        {label}
-      </div>
-      <div className="mt-1 text-sm font-semibold text-[var(--text)]">{value}</div>
-    </div>
-  )
-}
-
 function LoginNotice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warning' | 'error' }) {
   const toneClass = tone === 'error'
     ? 'border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]'
@@ -70,7 +58,6 @@ export function StoreLaunchScreen() {
   const [selectedStoreId, setSelectedStoreId] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
-  const compactLogin = Boolean(pendingAccess || kioskEnrollment)
   const isKioskLogin = normalizeAccessCode(dealerCode) === KIOSK_LOGIN_CODE
   const limitedBrowserContext = typeof window !== 'undefined' && !window.isSecureContext
   const selectedStore = pendingAccess?.stores.find((store) => normalizeStoreId(store.store_id) === normalizeStoreId(selectedStoreId))
@@ -80,11 +67,6 @@ export function StoreLaunchScreen() {
     : selectedStore
       ? `${selectedStore.company_name || selectedStore.store_id}${selectedStore.store_number ? ` #${selectedStore.store_number}` : ''}`
       : selectedStoreId
-  const heroTitle = kioskEnrollment
-    ? 'Welcome, kiosk display.'
-    : pendingAccess
-      ? `Welcome, ${welcomeName || welcomeStore || 'Store'}.`
-      : 'Run the floor with confidence.'
   const heroSubtitle = pendingAccess
     ? [welcomeStore, accessRoleLabel(pendingAccess.access.role)].filter(Boolean).join(' · ')
     : 'Orlando Phoenix operations, performance, and team coverage in one place.'
@@ -254,55 +236,29 @@ export function StoreLaunchScreen() {
   }
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-y-auto bg-[var(--bg)] p-3 sm:p-6 text-[var(--text)]">
-      <main className="grid w-full max-w-5xl overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--surface)] shadow-[var(--shadow-modal)] lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)]">
-        <section className="hidden min-h-[580px] flex-col justify-between border-r border-[var(--border)] bg-[var(--surface-2)] p-8 lg:flex">
+    <div className="grid h-full w-full bg-[var(--surface)] text-[var(--text)] lg:grid-cols-[minmax(20rem,0.8fr)_minmax(0,1.2fr)]">
+      <aside className="hidden flex-col justify-between bg-[var(--rail)] p-10 lg:flex xl:p-14">
+        <LunaWirelessLogo tone="dark-surface" className="h-40 w-40 xl:h-48 xl:w-48" />
+        <div>
+          <p className="font-display text-4xl font-bold text-white">LunaDash</p>
+          <p className="mt-2 max-w-xs text-base text-[var(--rail-text)]">Schedule, checklist and results for every Luna Wireless store.</p>
+        </div>
+      </aside>
+
+      <main className="flex min-h-0 overflow-y-auto">
+        <section className="m-auto w-full max-w-[26rem] px-5 py-8">
+          <LunaWirelessLogo className="mb-8 h-20 w-20 lg:hidden" />
           <div>
-            <div className="flex justify-center pt-4">
-              <LunaWirelessLogo className="h-24 w-64" />
-            </div>
-            <div className="mx-auto mt-10 max-w-lg text-center">
-              <div className="inline-flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                <LockKeyhole size={12} />
-                Store Operations Access
-              </div>
-              <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight text-[var(--text)]">
-                {heroTitle}
-              </h1>
-              <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
-                {heroSubtitle}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2.5">
-            <AccessStat icon={<Tag size={13} />} label="Version" value={APP_META.version} />
-            <AccessStat icon={<Wifi size={13} />} label="Status" value={limitedBrowserContext ? 'LAN dev' : 'Secure'} />
-            <AccessStat icon={<Building2 size={13} />} label="Build" value={APP_META.build} />
-          </div>
-        </section>
-
-        <section className={`flex min-h-0 flex-col bg-[var(--surface)] ${compactLogin ? 'lg:min-h-[520px]' : 'lg:min-h-[580px]'}`}>
-          <div className="border-b border-[var(--border)] px-5 py-5 sm:px-7 lg:hidden">
-            <div className="flex justify-center">
-              <LunaWirelessLogo className="h-16 w-48" />
-            </div>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7 sm:py-7">
             <div className="mb-5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-[var(--accent)]/14 text-[var(--accent)]">
-                {kioskEnrollment ? <Monitor size={19} /> : pendingAccess ? <Store size={19} /> : <KeyRound size={19} />}
-              </div>
-              <h2 className="mt-4 text-2xl font-semibold tracking-normal text-[var(--text)]">
+              <h1 className="text-3xl font-bold text-[var(--text)]">
                 {kioskEnrollment ? 'Pair display' : pendingAccess ? `Welcome, ${welcomeName || 'Store'}` : 'Sign in'}
-              </h2>
+              </h1>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">
                 {kioskEnrollment
                   ? 'Admin approval is required before this screen opens.'
                   : pendingAccess
                     ? heroSubtitle || 'Choose workspace'
-                    : 'Use your assigned login and 4-digit PIN.'}
+                    : 'Use your store login and 4-digit PIN.'}
               </p>
             </div>
 
@@ -317,7 +273,7 @@ export function StoreLaunchScreen() {
                 <>
                   <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-solid)] px-4 py-4 text-center shadow-sm">
                     <p className="text-sm font-semibold text-[var(--text)]">Approval code</p>
-                    <div className="mt-4 rounded-md border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-4 py-5 text-4xl font-black tracking-[0.22em] text-[var(--accent)]">
+                    <div className="mt-4 rounded-md border border-accent/35 bg-accent/10 px-4 py-5 font-display text-4xl font-bold tabular-nums tracking-[0.08em] text-[var(--accent)]">
                       {kioskEnrollment.pairing_code}
                     </div>
                     <div className="mt-3 flex items-center justify-center gap-2 text-xs text-[var(--text-tertiary)]">
@@ -338,7 +294,7 @@ export function StoreLaunchScreen() {
                       setError('')
                     }}
                   >
-                    Cancel Pairing
+                    Cancel pairing
                   </Button>
                 </>
               ) : pendingAccess ? (
@@ -372,7 +328,7 @@ export function StoreLaunchScreen() {
                           onClick={() => setMode(choice.id)}
                           className={`flex h-11 items-center justify-center gap-2 rounded-md border px-3 text-sm font-medium transition-colors ${
                             mode === choice.id
-                              ? 'border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]'
+                              ? 'border-[var(--accent)] bg-accent/[0.12] text-[var(--accent)]'
                               : 'border-[var(--border)] bg-[var(--surface-solid)] text-[var(--text-secondary)] hover:text-[var(--text)]'
                           }`}
                         >
@@ -417,7 +373,7 @@ export function StoreLaunchScreen() {
               ) : (
                 <>
                   <Input
-                    label="Store ID / User"
+                    label="Store ID or username"
                     autoCapitalize="characters"
                     autoComplete="username"
                     autoCorrect="off"
@@ -458,12 +414,12 @@ export function StoreLaunchScreen() {
                   <Button
                     className="w-full"
                     variant="primary"
-                    icon={<ShieldCheck size={14} />}
+                    size="lg"
                     loading={isLoading}
                     onClick={login}
                     disabled={!isValidLoginCode(dealerCode) || (!isKioskLogin && pin.length !== 4)}
                   >
-                    Continue
+                    Sign in
                   </Button>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -476,7 +432,7 @@ export function StoreLaunchScreen() {
                         setError('')
                       }}
                     >
-                      Pair Display
+                      Pair a display
                     </Button>
                     <Button
                       variant="ghost"
@@ -494,9 +450,9 @@ export function StoreLaunchScreen() {
             </div>
           </div>
 
-          <div className="border-t border-[var(--border)] px-5 py-3 text-center sm:px-7">
-            <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">{APP_META.copyright}</p>
-          </div>
+          <p className="mt-10 text-xs text-[var(--text-secondary)]">
+            Version {APP_META.version}{limitedBrowserContext ? ', local network' : ''}. {APP_META.copyright}
+          </p>
         </section>
       </main>
     </div>

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
 import {
-  Clock, Store, Megaphone, Check, ChevronRight, Trash2, Plus, Edit2, Info, RefreshCw, Moon, Sun, Cloud, KeyRound, Tv2, FileText, Printer, MonitorCheck, Search, SlidersHorizontal, Camera
+  Clock, Store, Megaphone, Check, Trash2, Plus, Edit2, Info, RefreshCw, Moon, Sun, Cloud, KeyRound, Tv2, FileText, Printer, MonitorCheck, Search, Camera
 } from 'lucide-react'
 import { Theme, useUiStore } from '../../../store/uiStore'
 
@@ -26,6 +25,7 @@ import { ModuleHeader } from '../../ui/ModulePrimitives'
 import { Toggle } from '../../ui/Toggle'
 import { CAPTURE_METRIC_LABELS, type CaptureMetric, useEodSettingsStore } from '../../../store/eodSettingsStore'
 import { isInstalledPwa } from '../../../lib/pwa'
+import { localDateKey } from '../../../lib/utils'
 
 function ThemePicker({ value, onChange }: { value: Theme; onChange: (theme: Theme) => void }) {
   const choices: {
@@ -39,39 +39,39 @@ function ThemePicker({ value, onChange }: { value: Theme; onChange: (theme: Them
   }[] = [
     {
       value: 'daylight',
-      label: 'Daylight (Default)',
-      description: 'Swiss monochrome light',
+      label: 'Day',
+      description: 'Light, for bright store floors',
       icon: <Sun size={14} />,
-      surfaceBg: '#fafafa',
+      surfaceBg: '#0b1a38',
       cardBg: '#ffffff',
-      accent: '#09090b',
+      accent: '#2cc4f2',
     },
     {
       value: 'obsidian',
-      label: 'Obsidian',
-      description: 'True neutral dark',
+      label: 'Night',
+      description: 'Navy dark',
       icon: <Moon size={14} />,
-      surfaceBg: '#09090b',
-      cardBg: '#18181b',
-      accent: '#fafafa',
+      surfaceBg: '#0a101c',
+      cardBg: '#182236',
+      accent: '#36bdf0',
     },
     {
       value: 'magenta',
-      label: 'Magenta Pro',
-      description: 'Neutral dark · T-Mobile accent',
+      label: 'Magenta',
+      description: 'Dark with a magenta accent',
       icon: <Moon size={14} />,
-      surfaceBg: '#09090b',
-      cardBg: '#18181c',
+      surfaceBg: '#120c11',
+      cardBg: '#2a1e27',
       accent: '#e20074',
     },
     {
       value: 'slate',
-      label: 'Paper Slate',
-      description: 'Warm architectural light',
+      label: 'Paper',
+      description: 'Warm light',
       icon: <MonitorCheck size={14} />,
       surfaceBg: '#f4f4f2',
       cardBg: '#ffffff',
-      accent: '#2563eb',
+      accent: '#2f5d4d',
     },
   ]
 
@@ -103,7 +103,7 @@ function ThemePicker({ value, onChange }: { value: Theme; onChange: (theme: Them
                 {choice.icon}
                 <span className="truncate">{choice.label}</span>
               </div>
-              <div className="mt-0.5 text-[11px] text-[var(--text-secondary)] truncate">
+              <div className="mt-0.5 text-2xs text-[var(--text-secondary)] truncate">
                 {choice.description}
               </div>
             </div>
@@ -133,7 +133,7 @@ function GeneralSection() {
   return (
     <>
     <Section icon={<Clock size={14} />} title="General">
-      <Row layout="stacked" label="Theme & Accent" description="Each theme includes its own accent colors across the app">
+      <Row layout="stacked" label="Theme">
         <ThemePicker value={theme} onChange={setTheme} />
       </Row>
       <Row label="App Zoom" description="Increase dashboard size on larger displays">
@@ -199,7 +199,7 @@ function GeneralSection() {
                 aria-pressed={selected}
                 className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
                   selected
-                    ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]'
+                    ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]'
                     : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-tertiary)]'
                 }`}
               >
@@ -309,7 +309,7 @@ function StoreSection() {
   return (
     <Section icon={<Store size={14} />} title="Store Details">
       {canSwitchStores && (
-      <div className="px-4 py-4 rounded-xl bg-[var(--surface-2)] border border-[var(--accent)]/20 space-y-3">
+      <div className="px-4 py-4 rounded-xl bg-[var(--surface-2)] border border-accent/20 space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-[var(--text)]">Store Selection</p>
@@ -356,11 +356,11 @@ function StoreSection() {
           </Button>
         </div>
 
-        <p className="text-[10px] text-[var(--text-tertiary)]">
+        <p className="text-2xs text-[var(--text-tertiary)]">
           Current: <span className="font-mono text-[var(--accent)]">{storeId || 'DEFAULT'}</span>
           {sidSaved && <span className="ml-2 text-[var(--accent)]">Applied</span>}
         </p>
-        {storesError && <p className="text-xs text-red-400">{storesError}</p>}
+        {storesError && <p className="text-xs text-[var(--status-danger-text)]">{storesError}</p>}
       </div>
       )}
 
@@ -372,7 +372,7 @@ function StoreSection() {
         </div>
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)]">
           <div className="border-b border-[var(--border)] px-3 py-2">
-            <p className="text-xs font-semibold uppercase text-[var(--text-secondary)]">Store Hours</p>
+            <p className="text-xs font-semibold first-letter:uppercase text-[var(--text-secondary)]">Store Hours</p>
           </div>
           <div className="divide-y divide-[var(--border)]">
             {WEEKDAY_KEYS.map((day) => (
@@ -409,7 +409,7 @@ function StoreSection() {
         </div>
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
           {detailsSaveMessage && (
-            <span className={`text-xs ${detailsSaveState === 'error' ? 'text-red-400' : 'text-[var(--accent)]'}`}>
+            <span className={`text-xs ${detailsSaveState === 'error' ? 'text-[var(--status-danger-text)]' : 'text-[var(--accent)]'}`}>
               {detailsSaveMessage}
             </span>
           )}
@@ -454,7 +454,7 @@ function AnnouncementsSection() {
   const { accessRole, storeId } = useUiStore()
   const [draft, setDraft] = useState('')
   const [priority, setPriority] = useState<'normal' | 'important' | 'urgent'>('normal')
-  const [startAt, setStartAt] = useState(new Date().toISOString().split('T')[0])
+  const [startAt, setStartAt] = useState(localDateKey())
   const [endAt, setEndAt] = useState('')
   const [targetStoreId, setTargetStoreId] = useState(GLOBAL_ANNOUNCEMENT_STORE_ID)
   const [stores, setStores] = useState<StoreSummary[]>([])
@@ -474,7 +474,7 @@ function AnnouncementsSection() {
     addAnnouncement(draft.trim(), priority, { startAt: startAt || undefined, endAt: endAt || undefined }, target)
     setDraft('')
     setPriority('normal')
-    setStartAt(new Date().toISOString().split('T')[0])
+    setStartAt(localDateKey())
     setEndAt('')
   }
 
@@ -512,7 +512,7 @@ function AnnouncementsSection() {
               <button
                 key={p}
                 onClick={() => setPriority(p)}
-                className="px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors capitalize"
+                className="px-2 py-0.5 rounded-full text-2xs font-medium border transition-colors capitalize"
                 style={priority === p
                   ? { background: PCOLS[p], borderColor: PCOLS[p], color: '#fff' }
                   : { background: `${PCOLS[p]}15`, borderColor: `${PCOLS[p]}30`, color: PCOLS[p] }}
@@ -531,18 +531,18 @@ function AnnouncementsSection() {
           <div key={a.id} className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] group">
             <div className="w-2 h-2 rounded-full mt-1 flex-shrink-0" style={{ background: PCOLS[a.priority] }} />
             <p className="flex-1 text-sm text-[var(--text)]">{a.text}</p>
-            <span className="text-[10px] text-[var(--text-tertiary)]">
+            <span className="text-2xs text-[var(--text-tertiary)]">
               {a.storeId === GLOBAL_ANNOUNCEMENT_STORE_ID ? 'All Stores' : a.storeId || storeId} · {a.startAt || 'Now'} - {a.endAt || 'No end'}
             </span>
             <span
-              className="text-[10px] px-1.5 py-0.5 rounded-full flex-shrink-0 capitalize"
+              className="text-2xs px-1.5 py-0.5 rounded-full flex-shrink-0 capitalize"
               style={{ background: `${PCOLS[a.priority]}20`, color: PCOLS[a.priority] }}
             >
               {isAnnouncementActive(a) ? a.priority : 'scheduled'}
             </span>
             <button
               onClick={() => removeAnnouncement(a.id)}
-              className="opacity-0 group-hover:opacity-100 p-1 rounded text-[var(--text-tertiary)] hover:text-red-400 transition-all flex-shrink-0"
+              className="opacity-0 group-hover:opacity-100 p-1 rounded text-[var(--text-tertiary)] hover:text-[var(--status-danger-text)] transition-all flex-shrink-0"
             >
               <Trash2 size={12} />
             </button>
@@ -662,7 +662,7 @@ function ConfiguredStoresSection() {
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-[var(--text)] truncate">Main Dashboard</span>
                 {storeId === 'main' && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)]">Current</span>
+                  <span className="text-2xs px-1.5 py-0.5 rounded-full bg-accent/10 text-[var(--accent)]">Current</span>
                 )}
               </div>
               <div className="text-xs text-[var(--text-tertiary)] mt-0.5">All configured stores</div>
@@ -701,7 +701,7 @@ function ConfiguredStoresSection() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-[var(--text)] truncate">{store.company_name || 'Luna Store'}</span>
                       {normalizeStoreId(store.store_id) === normalizeStoreId(storeId) && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)]">Current</span>
+                        <span className="text-2xs px-1.5 py-0.5 rounded-full bg-accent/10 text-[var(--accent)]">Current</span>
                       )}
                     </div>
                     <div className="text-xs text-[var(--text-tertiary)] mt-0.5">
@@ -742,7 +742,7 @@ function ConfiguredStoresSection() {
         {stores.length === 0 && !loading && (
           <p className="text-xs text-[var(--text-tertiary)] text-center py-4">No configured stores found in Supabase Database Sync.</p>
         )}
-        {error && <p className="text-xs text-red-400 text-center py-2">{error}</p>}
+        {error && <p className="text-xs text-[var(--status-danger-text)] text-center py-2">{error}</p>}
       </div>
     </Section>
   )
@@ -1219,10 +1219,10 @@ function ReportSection() {
           <span className="text-xs text-[var(--text-secondary)]">Page layout</span>
           <OrientationToggle />
         </div>
-        <p className="text-[10px] text-[var(--text-tertiary)]">
+        <p className="text-2xs text-[var(--text-tertiary)]">
           Reports open in a print window so the Settings tab stays clean. Layout applies to every report across the app.
         </p>
-        {reportError && <p className="text-xs text-red-400">{reportError}</p>}
+        {reportError && <p className="text-xs text-[var(--status-danger-text)]">{reportError}</p>}
       </div>
 
       <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
@@ -1238,7 +1238,7 @@ function ReportSection() {
           </Button>
         </div>
         {snapshotMessage && <p className="text-xs text-[var(--accent)]">{snapshotMessage}</p>}
-        {snapshotError && <p className="text-xs text-red-400">{snapshotError}</p>}
+        {snapshotError && <p className="text-xs text-[var(--status-danger-text)]">{snapshotError}</p>}
       </div>
     </Section>
   )
@@ -1328,19 +1328,19 @@ function AboutSection() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-xs font-medium text-[var(--text)]">Force Update & Restart</p>
-              <p className="mt-0.5 text-[10px] text-[var(--text-tertiary)]">Clears app cache and cookies, then reloads LunaDash fresh.</p>
+              <p className="mt-0.5 text-2xs text-[var(--text-tertiary)]">Clears app cache and cookies, then reloads LunaDash fresh.</p>
             </div>
             <Button size="sm" variant="accent" icon={<RefreshCw size={13} />} loading={refreshing} onClick={forceUpdateRestart}>
               Update & Restart
             </Button>
           </div>
-          {refreshError && <p className="mt-2 text-xs text-red-400">{refreshError}</p>}
+          {refreshError && <p className="mt-2 text-xs text-[var(--status-danger-text)]">{refreshError}</p>}
         </div>
         <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-[var(--text)]">Store Session</p>
-              <p className="text-[10px] text-[var(--text-tertiary)]">
+              <p className="text-2xs text-[var(--text-tertiary)]">
                 {installedPwa
                   ? 'Installed app stays signed in until you log out.'
                   : sessionTimeout === 'never'
@@ -1358,7 +1358,7 @@ function AboutSection() {
           <div className="pt-2 border-t border-[var(--border)]">
             <button
               onClick={() => setTab('protect')}
-              className="text-[10px] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors"
+              className="text-2xs text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors"
             >
               Internal reference
             </button>
@@ -1383,9 +1383,9 @@ function SyncStatusSection() {
   ]
 
   const colorFor = (state: string) => (
-    state === 'synced' ? 'text-emerald-400'
+    state === 'synced' ? 'text-[var(--status-good-text)]'
     : state === 'saving' ? 'text-[var(--accent)]'
-    : state === 'error' ? 'text-red-400'
+    : state === 'error' ? 'text-[var(--status-danger-text)]'
     : 'text-[var(--text-tertiary)]'
   )
 
@@ -1418,8 +1418,8 @@ function SyncStatusSection() {
                 <p className="text-xs text-[var(--text-tertiary)]">{entry.message}</p>
               </div>
               <div className="text-right">
-                <p className={`text-xs font-semibold uppercase ${colorFor(entry.state)}`}>{entry.state}</p>
-                <p className="text-[10px] text-[var(--text-tertiary)]">
+                <p className={`text-xs font-semibold first-letter:uppercase ${colorFor(entry.state)}`}>{entry.state}</p>
+                <p className="text-2xs text-[var(--text-tertiary)]">
                   {entry.updatedAt ? new Date(entry.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Pending'}
                 </p>
               </div>
@@ -1431,14 +1431,14 @@ function SyncStatusSection() {
             {schema.map((row) => (
               <div key={row.table} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="text-sm font-medium text-[var(--text)]">{row.table}</span>
-                <span className={`text-xs font-semibold ${row.ok ? 'text-emerald-400' : 'text-red-400'}`}>
+                <span className={`text-xs font-semibold ${row.ok ? 'text-[var(--status-good-text)]' : 'text-[var(--status-danger-text)]'}`}>
                   {row.ok ? 'Ready' : row.message}
                 </span>
               </div>
             ))}
           </div>
         )}
-        {schemaError && <p className="text-xs text-red-400">{schemaError}</p>}
+        {schemaError && <p className="text-xs text-[var(--status-danger-text)]">{schemaError}</p>}
       </div>
     </Section>
   )
@@ -1460,19 +1460,6 @@ const SECTIONS = [
 ] as const
 
 type SectionId = typeof SECTIONS[number]['id']
-const MOBILE_SECTION_LABELS: Partial<Record<SectionId, string>> = {
-  general: 'General',
-  weather: 'Weather',
-  display: 'Display',
-  remote: 'Remote',
-  store: 'Store',
-  configuredStores: 'Stores',
-  reports: 'Reports',
-  announcements: 'News',
-  access: 'Access',
-  sync: 'Sync',
-  about: 'About',
-}
 const LIMITED_SETTINGS_SECTIONS: SectionId[] = ['weather']
 const MANAGER_HIDDEN_SECTIONS: SectionId[] = ['store', 'configuredStores', 'remote']
 const DISTRICT_HIDDEN_SECTIONS: SectionId[] = ['store']
@@ -1551,20 +1538,18 @@ export function SettingsPage() {
   return (
     <div className="tool-suite settings-admin-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<SlidersHorizontal size={18} />}
-        eyebrow="System administration"
         title="Settings"
-        description="Configure store identity, displays, integrations, access, reports, and application preferences."
+        
       />
       <div className="settings-workspace flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
       {/* Sidebar */}
-      <nav aria-label="Settings sections" className="settings-section-nav sm:w-56 flex-shrink-0 border-b sm:border-b-0 sm:border-r border-[var(--border)] flex sm:flex-col gap-1 overflow-x-auto sm:overflow-y-auto px-3 py-2 sm:px-2 sm:py-3">
-        <div className="relative mb-1 hidden sm:block">
-          <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)]" />
-          <input
+      <nav aria-label="Settings sections" className="settings-section-nav control-strip shrink-0 !gap-1 px-4 pb-3 sm:w-60 sm:flex-col sm:!items-stretch sm:overflow-y-auto sm:pl-5 sm:pr-3 lg:pl-7">
+        <div className="mb-2 hidden sm:block">
+          <Input
+            aria-label="Search settings"
+            icon={<Search size={16} />}
             value={sectionQuery}
             onChange={(event) => setSectionQuery(event.target.value)}
-            className="h-9 w-full rounded-lg border border-[var(--border)] bg-[var(--surface-2)] pl-8 pr-3 text-xs text-[var(--text)] outline-none placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent)]"
             placeholder="Search settings"
           />
         </div>
@@ -1581,42 +1566,21 @@ export function SettingsPage() {
               setSettingsSection(s.id)
             }}
             aria-current={activeSection === s.id ? 'page' : undefined}
-            className={`settings-section-tab relative flex items-center gap-2.5 sm:mx-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left whitespace-nowrap ${
+            className={`settings-section-tab flex min-h-10 items-center gap-2.5 rounded-lg px-3 text-left text-sm font-medium whitespace-nowrap transition-colors ${
               activeSection === s.id
-                ? 'text-[var(--accent)]'
+                ? 'bg-[var(--accent-light)] text-[var(--accent)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--text)]'
             }`}
           >
-            {activeSection === s.id && (
-              <motion.div
-                layoutId="activeSettingsTab"
-                className="absolute inset-0 rounded-xl bg-[var(--accent)]/12"
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-              />
-            )}
-            <span className="relative z-10 flex min-w-0 items-center gap-2.5 flex-1">
-              <span className="settings-section-icon">{s.icon}</span>
-              <span className="settings-section-label-full">{s.label}</span>
-              <span className="settings-section-label-mobile">{MOBILE_SECTION_LABELS[s.id] ?? s.label}</span>
-            </span>
-            {active === s.id && <ChevronRight size={12} className="relative z-10 ml-auto opacity-60 hidden sm:block" />}
+            <span className="shrink-0 opacity-80">{s.icon}</span>
+            {s.label}
           </button>
         ))}
       </nav>
 
       {/* Content */}
-      <div className="settings-content flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={activeSection}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15 }}
-          >
-            {content[activeSection]}
-          </motion.div>
-        </AnimatePresence>
+      <div className="settings-content min-w-0 flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:pr-7">
+        <div key={activeSection} className="max-w-4xl">{content[activeSection]}</div>
       </div>
       </div>
     </div>

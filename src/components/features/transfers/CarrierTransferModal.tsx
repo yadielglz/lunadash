@@ -39,7 +39,7 @@ export function CarrierTransferModal({ open, onClose }: { open: boolean; onClose
       contentClassName="overflow-hidden p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-6"
     >
       <div className="flex h-full min-h-0 flex-col gap-3 sm:gap-4">
-        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 focus-within:border-[var(--accent)]/60">
+        <div className="flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--input-bg)] px-3 focus-within:border-accent/60">
           <Search size={17} className="shrink-0 text-[var(--text-tertiary)]" />
           <input
             value={query}
@@ -57,7 +57,7 @@ export function CarrierTransferModal({ open, onClose }: { open: boolean; onClose
             value={selected?.id ?? ''}
             onChange={(event) => setSelectedId(event.target.value)}
             disabled={filtered.length === 0}
-            className="min-h-11 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 pr-10 text-base font-semibold text-[var(--text)] outline-none focus:border-[var(--accent)]/60"
+            className="min-h-11 w-full appearance-none rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 pr-10 text-base font-semibold text-[var(--text)] outline-none focus:border-accent/60"
           >
             {filtered.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
             {filtered.length === 0 && <option value="">No carrier found</option>}
@@ -75,7 +75,7 @@ export function CarrierTransferModal({ open, onClose }: { open: boolean; onClose
                 className={cn(
                   'flex min-h-11 w-full shrink-0 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold transition-colors',
                   selected?.id === carrier.id
-                    ? 'border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--text)]'
+                    ? 'border-accent/40 bg-accent/[0.12] text-[var(--text)]'
                     : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
                 )}
               >
@@ -101,16 +101,16 @@ export function CarrierTransferModal({ open, onClose }: { open: boolean; onClose
               </div>
 
               <div className="space-y-4 sm:space-y-5">
-                <div className="flex items-start gap-2 rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/8 px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                <div className="flex items-start gap-2 rounded-xl border border-accent/20 bg-accent/[0.08] px-3 py-2.5 text-xs leading-relaxed text-[var(--text-secondary)]">
                   <FileKey size={15} className="mt-0.5 shrink-0 text-[var(--accent)]" />
                   Match the account holder name, service address, and ZIP exactly. Keep the old line active until the port completes.
                 </div>
                 <GuideSection number="1" title="Find the account number" items={selected.accountNumber} />
                 <GuideSection number="2" title="Get the transfer PIN" items={selected.transferPin} />
 
-                <section className="rounded-xl border border-amber-500/20 bg-amber-500/8 p-3 sm:p-4">
+                <section className="rounded-xl border border-[var(--status-warn-border)] bg-[var(--status-warn-bg)] p-3 sm:p-4">
                   <div className="mb-2 flex items-center gap-2 text-sm font-bold text-[var(--text)]">
-                    <ShieldAlert size={16} className="text-amber-500" />
+                    <ShieldAlert size={16} className="text-[var(--status-warn-text)]" />
                     Notes before submitting
                   </div>
                   <ul className="space-y-2 text-sm leading-relaxed text-[var(--text-secondary)]">
@@ -124,7 +124,7 @@ export function CarrierTransferModal({ open, onClose }: { open: boolean; onClose
                     href={selected.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--text)] sm:min-h-0 sm:text-xs"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-semibold text-[var(--text-secondary)] transition-colors hover:border-accent/40 hover:text-[var(--text)] sm:min-h-0 sm:text-xs"
                   >
                     Official instructions <ExternalLink size={13} />
                   </a>

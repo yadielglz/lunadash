@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Calculator, CircleDollarSign, RotateCcw, ShieldCheck, Users } from 'lucide-react'
+import { ArrowRight, CircleDollarSign, RotateCcw, ShieldCheck, Users } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Select } from '../../ui/Input'
@@ -75,8 +75,6 @@ export function VoicePlanCalculatorPage() {
   return (
     <PageFrame width="wide">
       <ModuleHeader
-        icon={<Calculator size={20} />}
-        eyebrow="Voice plans"
         title="MRC & NR Calculator"
         description="Calculate voice, Home Internet, tablet, watch, and hotspot sales. NR is derived automatically from MRC × 3.8."
         actions={<Button variant="ghost" icon={<RotateCcw size={14} />} onClick={reset}>Clear</Button>}
@@ -85,7 +83,7 @@ export function VoicePlanCalculatorPage() {
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
         <Card>
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]"><Users size={18} /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-[var(--accent)]"><Users size={18} /></span>
             <div>
               <h2 className="text-sm font-semibold text-[var(--text)]">Plan configuration</h2>
               <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">Only supported plan and line-count combinations are available.</p>
@@ -104,7 +102,7 @@ export function VoicePlanCalculatorPage() {
                   <button
                     key={item}
                     type="button"
-                    className={`min-h-12 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${saleType === item ? 'border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}
+                    className={`min-h-12 rounded-lg border px-3 py-2 text-left text-xs font-semibold transition ${saleType === item ? 'border-[var(--accent)] bg-accent/10 text-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:border-[var(--border-strong)]'}`}
                     aria-pressed={saleType === item}
                     onClick={() => changeSaleType(item)}
                   >
@@ -159,7 +157,7 @@ export function VoicePlanCalculatorPage() {
 
         <Card className="overflow-hidden">
           <div className="flex items-start gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500"><CircleDollarSign size={18} /></span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-good-bg)] text-[var(--status-good-text)]"><CircleDollarSign size={18} /></span>
             <div>
               <h2 className="text-sm font-semibold text-[var(--text)]">Calculation result</h2>
               <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">MRC is the pricing source of truth. NR is never entered independently.</p>
@@ -200,9 +198,9 @@ export function VoicePlanCalculatorPage() {
 
 function ResultMetric({ label, value, tone }: { label: string; value: string; tone: 'accent' | 'success' }) {
   return (
-    <div className={`rounded-xl border p-4 ${tone === 'success' ? 'border-emerald-500/25 bg-emerald-500/10' : 'border-[var(--accent)]/25 bg-[var(--accent)]/10'}`}>
-      <div className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-secondary)]">{label}</div>
-      <div className={`mt-2 text-3xl font-bold tabular-nums ${tone === 'success' ? 'text-emerald-500' : 'text-[var(--accent)]'}`}>{value}</div>
+    <div className={`rounded-xl border p-4 ${tone === 'success' ? 'border-[var(--status-good-border)] bg-[var(--status-good-bg)]' : 'border-accent/25 bg-accent/10'}`}>
+      <div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-secondary)]">{label}</div>
+      <div className={`mt-2 text-3xl font-bold tabular-nums ${tone === 'success' ? 'text-[var(--status-good-text)]' : 'text-[var(--accent)]'}`}>{value}</div>
     </div>
   )
 }

@@ -197,6 +197,11 @@ export function formatMoney(value: number) {
   })
 }
 
+/** Whole dollars, for dashboards where cents are noise. */
+export function formatDollars(value: number) {
+  return value.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+}
+
 export function formatNumber(value: number) {
   return value.toLocaleString('en-US', { maximumFractionDigits: 0 })
 }

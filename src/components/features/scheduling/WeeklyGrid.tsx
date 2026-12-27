@@ -440,15 +440,15 @@ function CoverageAlerts({ alerts }: { alerts: CoverageAlert[] }) {
         <AlertTriangle size={14} className="mt-0.5 flex-shrink-0 text-[var(--status-warn-text)]" />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <span className="ops-kicker text-[10px] font-semibold">Schedule Exceptions</span>
-            <span className="status-warning-chip rounded border px-1.5 py-0.5 text-[10px] font-semibold">{alerts.length}</span>
+            <span className="ops-kicker text-2xs font-semibold">Schedule Exceptions</span>
+            <span className="status-warning-chip rounded border px-1.5 py-0.5 text-2xs font-semibold">{alerts.length}</span>
           </div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
             {visibleAlerts.map((alert) => (
               <span
                 key={alert.id}
                 title={alert.detail}
-                className={`rounded-md border px-2 py-1 text-[10px] font-medium ${
+                className={`rounded-md border px-2 py-1 text-2xs font-medium ${
                   alert.severity === 'danger'
                     ? 'status-danger-chip'
                     : 'status-warning-chip'
@@ -458,7 +458,7 @@ function CoverageAlerts({ alerts }: { alerts: CoverageAlert[] }) {
               </span>
             ))}
             {alerts.length > visibleAlerts.length && (
-              <span className="rounded-md border border-[var(--border)] px-2 py-1 text-[10px] text-[var(--text-tertiary)]">
+              <span className="rounded-md border border-[var(--border)] px-2 py-1 text-2xs text-[var(--text-tertiary)]">
                 +{alerts.length - visibleAlerts.length} more
               </span>
             )}
@@ -514,18 +514,18 @@ function ShiftCard({
       <div className="flex items-center justify-between gap-1">
         {showShiftName ? (
           <div
-            className="text-[11px] font-semibold leading-tight truncate"
+            className="text-2xs font-semibold leading-tight truncate"
             style={{ color: accentColor }}
           >
             {shift.type}
           </div>
         ) : (
-          <div className="min-w-0 flex-1 text-[11px] font-semibold leading-tight text-[var(--text)] truncate">
+          <div className="min-w-0 flex-1 text-2xs font-semibold leading-tight text-[var(--text)] truncate">
             {formatShiftTime(shift.startTime, shift.endTime)}
           </div>
         )}
         <div className="flex items-center gap-1">
-          {hasConflict && <AlertTriangle size={11} className="text-red-400 flex-shrink-0" />}
+          {hasConflict && <AlertTriangle size={11} className="text-[var(--status-danger-text)] flex-shrink-0" />}
           {exceptionLabels && exceptionLabels.length > 0 && <AlertTriangle size={11} className="text-[var(--status-warn-text)] flex-shrink-0" />}
           {canEdit && (
             <span
@@ -542,19 +542,19 @@ function ShiftCard({
         </div>
       </div>
       {showShiftName && (
-        <div className="text-[10px] text-[var(--text-tertiary)] mt-0.5 truncate">
+        <div className="text-2xs text-[var(--text-tertiary)] mt-0.5 truncate">
           {formatShiftTime(shift.startTime, shift.endTime)}
         </div>
       )}
       {showShiftNote && shift.note && (
-        <div className="text-[10px] text-[var(--text-secondary)] mt-0.5 truncate">
+        <div className="text-2xs text-[var(--text-secondary)] mt-0.5 truncate">
           {shift.note}
         </div>
       )}
       {exceptionLabels && exceptionLabels.length > 0 && (
         <div className="mt-1 flex flex-wrap gap-1">
           {exceptionLabels.map((label) => (
-            <span key={label} className="status-warning-chip rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase">
+            <span key={label} className="status-warning-chip rounded border px-1.5 py-0.5 text-2xs font-semibold first-letter:uppercase">
               {label}
             </span>
           ))}
@@ -576,14 +576,14 @@ function AbsenceCard({ exception, canEdit, onClick }: { exception: ScheduleExcep
         event.stopPropagation()
         onClick?.()
       }}
-      className={`relative w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-left shadow-sm ${canEdit ? 'transition-colors hover:border-[var(--accent)]/35 hover:bg-[var(--surface-2)]' : ''}`}
+      className={`relative w-full overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] px-2.5 py-2 text-left shadow-sm ${canEdit ? 'transition-colors hover:border-accent/35 hover:bg-[var(--surface-2)]' : ''}`}
     >
       <div className="absolute inset-y-2 left-0 w-1 rounded-r-full bg-[var(--accent)]" />
       <div className="flex items-center gap-1.5 pl-1.5">
         <CalendarCheck size={11} className="flex-shrink-0 text-[var(--accent)]" />
-        <span className="text-[11px] font-semibold uppercase text-[var(--text)]">{label}</span>
+        <span className="text-2xs font-semibold first-letter:uppercase text-[var(--text)]">{label}</span>
       </div>
-      <div className="mt-0.5 truncate pl-1.5 text-[10px] font-medium text-[var(--text-secondary)]">{detail}</div>
+      <div className="mt-0.5 truncate pl-1.5 text-2xs font-medium text-[var(--text-secondary)]">{detail}</div>
     </Wrapper>
   )
 }
@@ -706,7 +706,7 @@ function MobileWeeklySchedule({
           <section
             key={dateStr}
             className={`rounded-lg border bg-[var(--surface-2)] p-3 ${
-              today ? 'border-[var(--accent)]/35' : 'border-[var(--border)]'
+              today ? 'border-accent/35' : 'border-[var(--border)]'
             }`}
           >
             <div className="mb-3 flex items-center justify-between gap-3">
@@ -715,8 +715,8 @@ function MobileWeeklySchedule({
                 <div className="text-xs text-[var(--text-tertiary)]">{format(day, 'MMM d')}</div>
               </div>
               <div className="flex items-center gap-1.5">
-                {holiday && <span className="status-warning-chip rounded-md border px-2 py-1 text-[10px] font-semibold">Holiday</span>}
-                {today && <span className="rounded-md bg-[var(--accent)]/10 px-2 py-1 text-[10px] font-semibold text-[var(--accent)]">Today</span>}
+                {holiday && <span className="status-warning-chip rounded-md border px-2 py-1 text-2xs font-semibold">Holiday</span>}
+                {today && <span className="rounded-md bg-accent/10 px-2 py-1 text-2xs font-semibold text-[var(--accent)]">Today</span>}
               </div>
             </div>
 
@@ -741,7 +741,7 @@ function MobileWeeklySchedule({
                         {canEdit && (
                           <button
                             onClick={() => openAdd(dateStr, employee.id)}
-                            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-[var(--accent)] hover:bg-[var(--accent)]/10"
+                            className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-[var(--accent)] hover:bg-accent/10"
                             aria-label={`Add shift for ${employee.name}`}
                           >
                             <Plus size={13} />
@@ -777,7 +777,7 @@ function MobileWeeklySchedule({
                           })}
                         </div>
                       ) : (
-                        <p className="text-[11px] text-[var(--text-tertiary)]">No shift</p>
+                        <p className="text-2xs text-[var(--text-tertiary)]">No shift</p>
                       )}
                     </div>
                   )
@@ -984,7 +984,7 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
                   <Users size={13} />
                 </span>
                 <div className="min-w-0">
-                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-tertiary)]">Team</div>
+                  <div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">Team</div>
                   <div className="truncate text-xs font-semibold text-[var(--text)]">{employees.length} employee{employees.length === 1 ? '' : 's'}</div>
                 </div>
               </div>
@@ -996,9 +996,9 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
               return (
                 <div
                   key={d.toISOString()}
-                  className={`flex flex-col items-center gap-0.5 py-2 rounded-lg transition-colors ${today ? 'bg-[var(--accent)]/10' : ''}`}
+                  className={`flex flex-col items-center gap-0.5 py-2 rounded-lg transition-colors ${today ? 'bg-accent/10' : ''}`}
                 >
-                  <span className={`text-[10px] font-medium uppercase tracking-wider ${today ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}`}>
+                  <span className={`text-2xs font-medium first-letter:uppercase ${today ? 'text-[var(--accent)]' : 'text-[var(--text-tertiary)]'}`}>
                     {format(d, 'EEE')}
                   </span>
                   <span
@@ -1007,10 +1007,10 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
                     {format(d, 'd')}
                   </span>
                   {today && (
-                    <span className="text-[9px] text-[var(--accent)] font-semibold">Today</span>
+                    <span className="text-2xs text-[var(--accent)] font-semibold">Today</span>
                   )}
                   {holiday && (
-                    <span className="status-warning-chip rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase">Holiday</span>
+                    <span className="status-warning-chip rounded border px-1.5 py-0.5 text-2xs font-semibold first-letter:uppercase">Holiday</span>
                   )}
                 </div>
               )
@@ -1061,7 +1061,7 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
                   }}
                   className={`sticky left-0 z-10 flex items-center gap-2.5 px-2.5 sm:px-3 py-2 rounded-lg bg-[var(--surface-2-solid)] border h-full shadow-[4px_0_10px_rgba(0,0,0,0.08)] group/emp transition-colors ${canEdit ? 'cursor-grab active:cursor-grabbing' : ''} ${
                     dragOverEmployeeId === emp.id
-                      ? 'border-[var(--accent)] bg-[var(--accent)]/10'
+                      ? 'border-[var(--accent)] bg-accent/10'
                       : 'border-[var(--border)]'
                   }`}
                   title={canEdit ? 'Drag to reorder employees' : undefined}
@@ -1076,12 +1076,12 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold leading-snug text-[var(--text)] break-words">{emp.name}</div>
                     {showEmployeeRoles && (
-                      <div className="text-[10px] leading-snug text-[var(--text-tertiary)] break-words">
+                      <div className="text-2xs leading-snug text-[var(--text-tertiary)] break-words">
                         {isMainDashboard && emp.storeId ? `${emp.storeId} · ` : ''}{emp.role}
                       </div>
                     )}
                     {employeeWeekHours > 0 && (
-                      <div className="mt-1 text-[10px] font-medium leading-snug text-[var(--text-tertiary)]">
+                      <div className="mt-1 text-2xs font-medium leading-snug text-[var(--text-tertiary)]">
                         {formatHours(employeeWeekHours)} hrs
                       </div>
                     )}
@@ -1118,8 +1118,8 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
                       onDrop={(e) => { if (!canEdit) return; e.preventDefault(); dropShift(dateStr, emp.id) }}
                       className={`group relative flex flex-col gap-1 p-1.5 rounded-lg ${compactSchedule ? 'min-h-[50px]' : 'min-h-[68px]'} transition-colors border ${canEdit ? 'cursor-pointer' : ''} ${
                         today
-                          ? 'bg-[var(--accent)]/5 border-[var(--accent)]/20'
-                          : 'bg-[var(--surface-2)] border-[var(--border)] hover:border-[var(--accent)]/30 hover:bg-[var(--reveal-bg)]'
+                          ? 'bg-accent/5 border-accent/20'
+                          : 'bg-[var(--surface-2)] border-[var(--border)] hover:border-accent/30 hover:bg-[var(--reveal-bg)]'
                       }`}
                     >
                       <AnimatePresence>
@@ -1148,7 +1148,7 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
 
                       {canEdit && dayShifts.length === 0 && dayAbsences.length === 0 && (
                         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                          <div className="w-6 h-6 rounded-full bg-[var(--accent)]/15 flex items-center justify-center">
+                          <div className="w-6 h-6 rounded-full bg-accent/15 flex items-center justify-center">
                             <Plus size={12} className="text-[var(--accent)]" />
                           </div>
                         </div>

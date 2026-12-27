@@ -1,110 +1,84 @@
 import { useState } from 'react'
-import { CalendarDays, CheckCircle2, LayoutDashboard, Settings2, Sparkles, UsersRound } from 'lucide-react'
+import { CheckCircle2 } from 'lucide-react'
 import { dbMarkAccessOnboarded } from '../lib/supabase'
-import { accessRoleLabel, useUiStore, type AccessRole } from '../store/uiStore'
+import { useUiStore, type AccessRole } from '../store/uiStore'
 import { Modal } from './ui/Modal'
 import { Button } from './ui/Button'
 import { LunaWirelessLogo } from './brand/LunaWirelessLogo'
 
 type Step = {
-  kicker: string
   title: string
   body: string
   bullets: string[]
-  icon: React.ReactNode
 }
 
 const ROLE_COPY: Record<AccessRole, Step[]> = {
   admin: [
     {
-      kicker: 'Welcome to LunaDash',
-      title: 'Your command center is ready.',
+      title: 'See every store from one place.',
       body: 'This admin session can view the full business, manage stores, and keep access organized from Settings.',
-      bullets: ['Use Main to review all active stores.', 'Create managers and store access sessions from Access.'],
-      icon: <Sparkles size={22} />,
+      bullets: ['Choose All stores in the top bar for district totals.', 'Create managers and store access sessions from Access.'],
     },
     {
-      kicker: 'Start Here',
-      title: 'Dashboard first, settings when needed.',
-      body: 'Daily work lives on Dashboard, Schedule, and Performance. System setup lives quietly in Settings.',
-      bullets: ['Use the dashboard for current store health.', 'Use Settings to manage users, weather, stores, schedule blocks, and sync.'],
-      icon: <LayoutDashboard size={22} />,
+      title: 'Start on Today.',
+      body: 'Daily work lives in Today, Schedule and District. Setup lives in Settings.',
+      bullets: ['Today shows results, coverage and open tasks.', 'Use Settings to manage users, weather, stores, schedule blocks, and sync.'],
     },
     {
-      kicker: 'Access',
-      title: 'Keep access personal.',
+      title: 'One login per person.',
       body: 'Every user should have their own dealer code and PIN so the app can show the correct store and role.',
       bullets: ['Disable old codes instead of sharing them.', 'Use display role for passive TV or monitor screens.'],
-      icon: <UsersRound size={22} />,
     },
   ],
   manager: [
     {
-      kicker: 'Welcome to LunaDash',
-      title: 'Your store workspace is ready.',
-      body: 'This manager session is built for the daily rhythm of the store: dashboard, schedule, and performance.',
-      bullets: ['Open Dashboard for the day’s pulse.', 'Use Schedule to keep the team aligned.'],
-      icon: <Sparkles size={22} />,
+      title: 'Here is how your store runs in LunaDash.',
+      body: 'Today shows results, who is on the floor and what is still open.',
+      bullets: ['Tick off checklist items straight from Today.', 'Search in the top bar jumps to any page.'],
     },
     {
-      kicker: 'Store Setup',
-      title: 'Tune the store from Settings.',
+      title: 'Set up the store in Settings.',
       body: 'Managers can maintain local store details, employees, schedule blocks, and store-level access.',
-      bullets: ['Review Source-backed performance during the day.', 'Create store access for your team or display screens.'],
-      icon: <Settings2 size={22} />,
+      bullets: ['District shows your ranking, refreshed every minute.', 'Create store access for your team or display screens.'],
     },
     {
-      kicker: 'Schedule',
       title: 'Reusable shift blocks save time.',
       body: 'Build named shifts in Settings, then use them while creating the weekly schedule.',
       bullets: ['Weeks can follow the company Thursday to Wednesday flow.', 'Print preview creates a cleaner schedule for posting.'],
-      icon: <CalendarDays size={22} />,
     },
   ],
   district_manager: [
     {
-      kicker: 'Welcome to LunaDash',
-      title: 'Your district workspace is ready.',
+      title: 'Your district, one store at a time.',
       body: 'This district manager session can move between assigned district stores without opening admin-only tools.',
-      bullets: ['Use the store selector to focus one location at a time.', 'Review dashboard, schedule, performance, and store setup for the selected store.'],
-      icon: <Sparkles size={22} />,
+      bullets: ['Click the store name in the top bar to switch.', 'Every page follows the store you choose.'],
     },
     {
-      kicker: 'Store Operations',
       title: 'Work each store in context.',
       body: 'Store data loads after you choose a location, so schedule edits and settings apply to the active store.',
-      bullets: ['Switch stores from the title bar when needed.', 'Use Settings for weather, scheduling, store details, and configured stores.'],
-      icon: <Settings2 size={22} />,
+      bullets: ['Switch stores from the top bar.', 'Use Settings for weather, scheduling, store details, and configured stores.'],
     },
     {
-      kicker: 'Schedule',
       title: 'Keep district coverage aligned.',
       body: 'Reusable shift blocks and weekly tools are available for each selected store.',
       bullets: ['Confirm the selected store before editing.', 'Print preview creates a cleaner schedule for posting.'],
-      icon: <CalendarDays size={22} />,
     },
   ],
   employee: [
     {
-      kicker: 'Welcome to LunaDash',
-      title: 'Your store view is ready.',
-      body: 'This store access session keeps the important work visible without extra admin tools in the way.',
-      bullets: ['Dashboard shows store status at a glance.', 'Schedule keeps upcoming shifts easy to check.'],
-      icon: <Sparkles size={22} />,
+      title: 'Here is your store.',
+      body: 'You will see today’s results, the schedule and announcements.',
+      bullets: ['Today shows results and who is working.', 'Schedule keeps upcoming shifts easy to check.'],
     },
     {
-      kicker: 'Daily Flow',
-      title: 'Use it like a quick station.',
-      body: 'Check the dashboard, review the schedule, and stay aware of store performance for the day.',
-      bullets: ['Performance is the first thing to watch.', 'Weather lives in Settings when store planning needs it.'],
-      icon: <LayoutDashboard size={22} />,
+      title: 'Check it during your shift.',
+      body: 'Look at Today for the numbers and Schedule for your next shift.',
+      bullets: ['District shows how your store ranks.', 'Weather lives in Settings when store planning needs it.'],
     },
     {
-      kicker: 'Security',
-      title: 'Your PIN is your lane.',
+      title: 'Your PIN is yours alone.',
       body: 'Access is tied to the assigned role and store, so each person should use their own code.',
       bullets: ['Do not share PINs between users.', 'Ask a manager if store access needs to change.'],
-      icon: <CheckCircle2 size={22} />,
     },
   ],
   display: [],
@@ -114,7 +88,7 @@ export function FirstLoginOnboarding() {
   const [stepIndex, setStepIndex] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const { accessId, accessLabel, accessRole, needsOnboarding, setAccessOnboarded } = useUiStore()
+  const { accessId, accessRole, needsOnboarding, setAccessOnboarded } = useUiStore()
 
   if (!needsOnboarding || !accessRole || accessRole === 'display') return null
 
@@ -140,37 +114,24 @@ export function FirstLoginOnboarding() {
   }
 
   return (
-    <Modal open onClose={() => undefined} size="lg" ariaLabel="Welcome to LunaDash" className="border-[var(--accent)]/25">
+    <Modal open onClose={() => undefined} size="md" ariaLabel="Welcome to LunaDash" >
       <div className="onboarding-flow space-y-6">
-        <div className="flex flex-col items-center text-center">
-          <div className="onboarding-logo rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] px-6 py-4 shadow-sm">
-            <LunaWirelessLogo className="h-20 w-56" />
-          </div>
-          <p className="mt-4 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent)]">{step.kicker}</p>
-          <h2 className="mt-2 text-2xl font-semibold text-[var(--text)]">{step.title}</h2>
-          <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-secondary)]">{step.body}</p>
-          <p className="mt-2 text-xs text-[var(--text-tertiary)]">
-            {accessLabel || 'New user'} · {accessRoleLabel(accessRole)}
-          </p>
+        <div>
+          <LunaWirelessLogo className="h-12 w-12" />
+          <h2 className="mt-5 text-2xl font-bold leading-tight text-[var(--text)]">{step.title}</h2>
+          <p className="mt-2 text-base text-[var(--text-secondary)]">{step.body}</p>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
-          <div className="flex items-start gap-3">
-            <div className="mt-0.5 rounded-lg border border-[var(--accent)]/25 bg-[var(--accent-light)] p-2.5 text-[var(--accent)]">
-              {step.icon}
-            </div>
-            <div className="grid gap-2">
-              {step.bullets.map((bullet) => (
-                <div key={bullet} className="flex items-start gap-2 text-sm text-[var(--text-secondary)]">
-                  <CheckCircle2 size={15} className="mt-0.5 flex-shrink-0 text-[var(--accent)]" />
-                  <span>{bullet}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <ul className="space-y-2.5">
+          {step.bullets.map((bullet) => (
+            <li key={bullet} className="flex items-start gap-2.5 text-sm text-[var(--text)]">
+              <CheckCircle2 size={18} className="mt-px shrink-0 text-[var(--accent)]" />
+              {bullet}
+            </li>
+          ))}
+        </ul>
 
-        <div className="flex items-center justify-center gap-2">
+        <div className="flex items-center gap-2">
           {steps.map((item, index) => (
             <button
               key={item.title}
@@ -195,7 +156,7 @@ export function FirstLoginOnboarding() {
           </Button>
           {isLast ? (
             <Button variant="primary" loading={saving} icon={<CheckCircle2 size={16} />} onClick={finish}>
-              Start Using LunaDash
+              Start using LunaDash
             </Button>
           ) : (
             <Button variant="primary" onClick={() => setStepIndex((index) => Math.min(steps.length - 1, index + 1))}>

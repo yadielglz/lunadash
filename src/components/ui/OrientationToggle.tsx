@@ -23,7 +23,7 @@ export function OrientationToggle({ compact = false, className }: Props) {
       role="group"
       aria-label="Report page layout"
       className={cn(
-        'inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-0.5',
+        'inline-flex items-center rounded-lg bg-[var(--surface-3)] p-[3px]',
         className,
       )}
     >
@@ -32,16 +32,17 @@ export function OrientationToggle({ compact = false, className }: Props) {
           key={value}
           type="button"
           aria-pressed={orientation === value}
+          aria-label={`${label} report layout`}
           title={`${label} report layout`}
           onClick={() => setOrientation(value)}
           className={cn(
-            'flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+            'flex items-center gap-1.5 h-[30px] rounded-md px-2.5 text-xs font-medium transition-colors',
             orientation === value
-              ? 'bg-[var(--accent)] text-white shadow-sm'
+              ? 'bg-[var(--surface)] text-[var(--text)] shadow-[var(--shadow-card)]'
               : 'text-[var(--text-secondary)] hover:text-[var(--text)]',
           )}
         >
-          <Icon size={13} />
+          <Icon size={16} />
           {!compact && <span>{label}</span>}
         </button>
       ))}

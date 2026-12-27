@@ -6,6 +6,7 @@ import { useScheduleStore, Shift } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore, ScheduleBlock } from '../../../store/scheduleBlocksStore'
 import { useScheduleExceptionsStore } from '../../../store/scheduleExceptionsStore'
 import { useEmployeeInsightsStore } from '../../../store/employeeInsightsStore'
+import { localDateKey } from '../../../lib/utils'
 
 interface Props {
   open: boolean
@@ -35,7 +36,7 @@ export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, edit
   const loadInsights = useEmployeeInsightsStore((s) => s.loadInsights)
 
   const [employeeId, setEmployeeId] = useState(employees[0]?.id ?? '')
-  const [date, setDate]             = useState(initialDate ?? new Date().toISOString().split('T')[0])
+  const [date, setDate]             = useState(initialDate ?? localDateKey())
   const [blockId, setBlockId]       = useState(blocks[0]?.id ?? '')
   const [manualTime, setManualTime] = useState(false)
   const [manualName, setManualName] = useState('')
@@ -72,7 +73,7 @@ export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, edit
       setManualNote(editShift.note ?? '')
     } else {
       setEmployeeId(initialEmployeeId || employees[0]?.id || '')
-      setDate(initialDate ?? new Date().toISOString().split('T')[0])
+      setDate(initialDate ?? localDateKey())
       setBlockId(sortedBlocks[0]?.id ?? '')
       setManualTime(false)
       setManualName(sortedBlocks[0]?.name ?? 'Custom')

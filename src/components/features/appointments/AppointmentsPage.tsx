@@ -11,6 +11,7 @@ import { normalizeStoreId } from '../../../lib/storeIds'
 import { cn } from '../../../lib/utils'
 import {
   APPOINTMENT_BUCKETS,
+  appointmentWeekForDate,
   appointmentFilledRows,
   appointmentPostpaidTotal,
   appointmentSheetForStore,
@@ -50,12 +51,6 @@ function monthLabel(date: Date) {
 
 function shortDateLabel(key: string) {
   return new Date(`${key}T12:00:00`).toLocaleDateString([], { month: 'short', day: 'numeric' })
-}
-
-function weekForDate(key: string): AppointmentBucket {
-  const day = Number(key.slice(8, 10)) || 1
-  const index = Math.min(4, Math.max(0, Math.ceil(day / 7) - 1))
-  return APPOINTMENT_BUCKETS[index]
 }
 
 function monthDays(anchor: Date) {
@@ -100,7 +95,7 @@ export function AppointmentsPage() {
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const [selectedDate, setSelectedDate] = useState(todayKey())
-  const [week, setWeek] = useState<AppointmentBucket>(weekForDate(todayKey()))
+  const [week, setWeek] = useState<AppointmentBucket>(appointmentWeekForDate(todayKey()))
   const [employeeName, setEmployeeName] = useState(accessLabel || '')
   const [appointmentDate, setAppointmentDate] = useState(todayKey())
   const [totalPostpaidActivations, setTotalPostpaidActivations] = useState(DEFAULT_TOTAL)
@@ -119,7 +114,7 @@ export function AppointmentsPage() {
   const normalizedStore = normalizeStoreId(storeId)
   const sheetTitle = appointmentSheetForStore(normalizedStore)
   const dealer = getDealerInfo(normalizedStore)
-  const selectedWeek = weekForDate(selectedDate)
+  const selectedWeek = appointmentWeekForDate(selectedDate)
 
   const rowsWithDates = useMemo(() => (
     (tracker?.rows ?? [])
@@ -183,7 +178,7 @@ export function AppointmentsPage() {
   const openAppointmentFlyout = (key: string) => {
     setSelectedDate(key)
     setAppointmentDate(key)
-    setWeek(weekForDate(key))
+    setWeek(appointmentWeekForDate(key))
     setEditingRow(null)
     resetForm()
     setMessage('')
@@ -195,7 +190,7 @@ export function AppointmentsPage() {
     const nextDate = key || parseAppointmentDate(row.appointmentDate) || selectedDate
     setSelectedDate(nextDate)
     setAppointmentDate(nextDate)
-    setWeek((APPOINTMENT_BUCKETS.includes(row.week as AppointmentBucket) ? row.week : weekForDate(nextDate)) as AppointmentBucket)
+    setWeek((APPOINTMENT_BUCKETS.includes(row.week as AppointmentBucket) ? row.week : appointmentWeekForDate(nextDate)) as AppointmentBucket)
     setEmployeeName(row.employeeName || accessLabel || '')
     setTotalPostpaidActivations(cleanWholeNumber(row.totalPostpaidActivations) || DEFAULT_TOTAL)
     setCustomerNumber(cleanPhone(row.customerNumber))
@@ -275,14 +270,12 @@ export function AppointmentsPage() {
   return (
     <div className="operations-page appointments-page flex h-full flex-col overflow-hidden">
       <ModuleHeader
-        icon={<CalendarPlus size={18} />}
-        eyebrow="Customer pipeline"
         title="Appointments"
-        description="Plan customer visits, review weekly activation expectations, and keep follow-ups moving."
+        description="Customer visits and follow-ups by week"
         actions={
           <div className="flex gap-2">
             <Button size="sm" variant="secondary" icon={<CalendarPlus size={13} />} onClick={() => openAppointmentFlyout(selectedDate)}>
-              New Appointment
+              New appointment
             </Button>
             <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} onClick={loadTracker} loading={loading}>
               Refresh
@@ -291,7 +284,7 @@ export function AppointmentsPage() {
         }
       />
 
-      <div className="operations-content flex-1 overflow-y-auto p-4">
+      <div className="operations-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
           <Card noPadding className="appointment-calendar overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-[var(--border)] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -320,7 +313,7 @@ export function AppointmentsPage() {
 
             <div className="grid grid-cols-7 border-b border-[var(--border)] bg-[var(--surface-2)]">
               {WEEKDAY_LABELS.map((day) => (
-                <div key={day} className="px-2 py-2 text-center text-[10px] font-semibold uppercase text-[var(--text-tertiary)]">
+                <div key={day} className="px-2 py-2 text-center text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">
                   {day}
                 </div>
               ))}
@@ -333,7 +326,7 @@ export function AppointmentsPage() {
                 const active = key === selectedDate
                 const count = appointmentCounts.get(key) ?? 0
                 const isToday = key === todayKey()
-                const cellWeek = weekForDate(key)
+                const cellWeek = appointmentWeekForDate(key)
                 const inSelectedWeek = cellWeek === selectedWeek && inMonth
 
                 return (
@@ -342,35 +335,35 @@ export function AppointmentsPage() {
                     type="button"
                     onClick={() => openAppointmentFlyout(key)}
                     className={cn(
-                      'appointment-day min-h-[92px] border-b border-r border-[var(--border)] p-2 text-left transition-colors hover:bg-[var(--reveal-bg)]',
-                      !inMonth && 'bg-[var(--surface-2)]/35 text-[var(--text-tertiary)]',
-                      inSelectedWeek && !active && 'bg-[var(--accent)]/[0.045]',
-                      active && 'bg-[var(--accent)]/10',
+                      'appointment-day flex min-h-[4rem] min-w-0 flex-col items-stretch border-b border-r border-[var(--border)] p-1 text-left sm:min-h-[92px] sm:p-2 transition-colors hover:bg-[var(--reveal-bg)]',
+                      !inMonth && 'bg-surface-2/35 text-[var(--text-tertiary)]',
+                      inSelectedWeek && !active && 'bg-accent/[0.045]',
+                      active && 'bg-accent/10',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className={cn(
                         'flex h-7 w-7 items-center justify-center rounded-md text-xs font-semibold',
-                        isToday ? 'bg-[var(--accent)] text-white' : 'text-[var(--text)]',
+                        isToday ? 'bg-[var(--accent)] text-[var(--accent-fg)]' : 'text-[var(--text)]',
                         !inMonth && !isToday && 'text-[var(--text-tertiary)]'
                       )}>
                         {day.getDate()}
                       </span>
                       {count > 0 && (
-                        <span className="rounded-md bg-[var(--accent)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                        <span className="rounded-md bg-accent/10 px-1.5 py-0.5 text-2xs font-semibold text-[var(--accent)]">
                           {count}
                         </span>
                       )}
                     </div>
                     {inMonth && day.getDate() % 7 === 1 && (
-                      <div className="mt-2 inline-flex rounded-md bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--text-tertiary)]">
+                      <div className="mt-1 px-1.5 text-2xs text-[var(--text-tertiary)] max-sm:hidden">
                         {cellWeek}
                       </div>
                     )}
                     {count > 0 && (
-                      <div className="mt-3 space-y-1">
+                      <div className="mt-2 space-y-1 max-sm:hidden">
                         {rowsWithDates.filter((item) => item.key === key).slice(0, 2).map(({ row }, index) => (
-                          <div key={`${row.customerNumber}-${index}`} className="truncate rounded-md bg-[var(--surface-2)] px-2 py-1 text-[10px] text-[var(--text-secondary)]">
+                          <div key={`${row.customerNumber}-${index}`} className="truncate rounded-md bg-[var(--surface-2)] px-2 py-1 text-2xs text-[var(--text-secondary)]">
                             {row.customerName || row.employeeName || 'Appointment'}
                           </div>
                         ))}
@@ -384,16 +377,16 @@ export function AppointmentsPage() {
 
           <aside className="appointment-sidebar space-y-4">
             <Card>
-              <div className="text-xs font-medium uppercase text-[var(--text-tertiary)]">Selected Date</div>
+              <div className="text-xs font-medium first-letter:uppercase text-[var(--text-tertiary)]">Selected day</div>
               <div className="mt-1 text-xl font-semibold text-[var(--text)]">{shortDateLabel(selectedDate)}</div>
               <div className="mt-1 text-xs text-[var(--text-secondary)]">{selectedDateRows.length} appointment{selectedDateRows.length === 1 ? '' : 's'} · {selectedWeek}</div>
               <Button className="mt-3 w-full" size="sm" variant="primary" icon={<CalendarPlus size={13} />} onClick={() => openAppointmentFlyout(selectedDate)}>
-                Add Appointment
+                Add appointment
               </Button>
             </Card>
 
             <Card>
-              <div className="text-xs font-medium uppercase text-[var(--text-tertiary)]">Selected Week</div>
+              <div className="text-xs font-medium first-letter:uppercase text-[var(--text-tertiary)]">Selected week</div>
               <div className="mt-1 text-2xl font-semibold text-[var(--text)]">{selectedWeek}</div>
               <div className="mt-2 text-sm font-semibold tabular-nums text-[var(--text)]">
                 {loading ? '...' : selectedWeekTotal} expected activations
@@ -403,8 +396,8 @@ export function AppointmentsPage() {
 
             <Card noPadding className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-[var(--border)] px-3 py-2">
-                <div className="text-xs font-semibold text-[var(--text)]">Available Updates</div>
-                <div className="text-[10px] uppercase text-[var(--text-tertiary)]">{selectedDateRows.length ? shortDateLabel(selectedDate) : selectedWeek}</div>
+                <div className="text-xs font-semibold text-[var(--text)]">Appointments</div>
+                <div className="text-2xs first-letter:uppercase text-[var(--text-tertiary)]">{selectedDateRows.length ? shortDateLabel(selectedDate) : selectedWeek}</div>
               </div>
               <div className="max-h-[28rem] divide-y divide-[var(--border)] overflow-y-auto">
                 {availableRows.map(({ row, key }, index) => (
@@ -417,12 +410,12 @@ export function AppointmentsPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
                         <div className="truncate text-sm font-semibold text-[var(--text)]">{row.customerName || 'Customer TBD'}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] uppercase text-[var(--text-tertiary)]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-2xs first-letter:uppercase text-[var(--text-tertiary)]">
                           <span className="inline-flex items-center gap-1"><Clock3 size={11} />{key ? shortDateLabel(key) : row.appointmentDate || 'Date TBD'} · {appointmentTime(row)}</span>
                           <span className="inline-flex items-center gap-1"><UserRound size={11} />{row.employeeName || 'No rep'}</span>
                         </div>
                       </div>
-                      <span className="shrink-0 rounded-md bg-[var(--surface-2)] px-2 py-1 text-[10px] font-semibold text-[var(--text-secondary)]">
+                      <span className="shrink-0 rounded-md bg-[var(--surface-2)] px-2 py-1 text-2xs font-semibold text-[var(--text-secondary)]">
                         {row.totalPostpaidActivations || 0} act
                       </span>
                     </div>
@@ -465,7 +458,7 @@ export function AppointmentsPage() {
               const nextDate = event.target.value || todayKey()
               setAppointmentDate(nextDate)
               setSelectedDate(nextDate)
-              setWeek(weekForDate(nextDate))
+              setWeek(appointmentWeekForDate(nextDate))
             }} />
             <Input label="Total Postpaid Activations" inputMode="numeric" value={totalPostpaidActivations} onChange={(event) => setTotalPostpaidActivations(cleanWholeNumber(event.target.value))} />
             <Input label="Customer Number" inputMode="tel" value={customerNumber} onChange={(event) => setCustomerNumber(cleanPhone(event.target.value))} />
@@ -481,13 +474,13 @@ export function AppointmentsPage() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-h-5">
               {error && (
-                <p className="flex items-center gap-1.5 text-xs text-red-400">
+                <p className="flex items-center gap-1.5 text-xs text-[var(--status-danger-text)]">
                   <AlertCircle size={13} />
                   {error}
                 </p>
               )}
               {message && (
-                <p className="flex items-center gap-1.5 text-xs text-green-400">
+                <p className="flex items-center gap-1.5 text-xs text-[var(--status-good-text)]">
                   <CheckCircle2 size={13} />
                   {message}
                 </p>

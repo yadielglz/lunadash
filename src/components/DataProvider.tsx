@@ -422,13 +422,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   if (error) {
     return (
       <div className="h-full w-full flex items-center justify-center bg-[var(--surface)] px-6">
-        <div className="max-w-md rounded-xl border border-red-500/25 bg-red-500/10 p-5 text-center">
-          <AlertCircle size={22} className="mx-auto text-red-400" />
+        <div className="max-w-md rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-5 text-center">
+          <AlertCircle size={22} className="mx-auto text-[var(--status-danger-text)]" />
           <h2 className="mt-3 text-base font-semibold text-[var(--text)]">Dashboard data did not load</h2>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">{error}</p>
           <button
             onClick={() => setRetryKey((key) => key + 1)}
-            className="mt-4 inline-flex items-center justify-center rounded-md border border-red-500/30 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/15"
+            className="mt-4 inline-flex items-center justify-center rounded-md border border-[var(--status-danger-border)] px-3 py-1.5 text-xs font-medium text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)]"
           >
             Try Again
           </button>
