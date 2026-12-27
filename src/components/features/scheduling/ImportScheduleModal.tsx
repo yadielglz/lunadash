@@ -4,7 +4,7 @@ import { AlertTriangle, CalendarCheck, ImageUp, Info } from 'lucide-react'
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { Input, Select } from '../../ui/Input'
-import { useScheduleStore } from '../../../store/scheduleStore'
+import { useActiveEmployees, useScheduleStore } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore } from '../../../store/scheduleBlocksStore'
 import { useScheduleExceptionsStore } from '../../../store/scheduleExceptionsStore'
 import { useEmployeeInsightsStore } from '../../../store/employeeInsightsStore'
@@ -44,7 +44,8 @@ function Notice({ children, warn = false }: { children: ReactNode; warn?: boolea
 }
 
 export function ImportScheduleModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { employees, shifts, importShifts } = useScheduleStore()
+  const { shifts, importShifts } = useScheduleStore()
+  const employees = useActiveEmployees()
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const exceptions = useScheduleExceptionsStore((s) => s.exceptions)
   const preferences = useEmployeeInsightsStore((s) => s.preferences)

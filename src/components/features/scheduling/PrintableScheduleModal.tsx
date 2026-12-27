@@ -5,7 +5,7 @@ import { toPng } from 'html-to-image'
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { useDisplayStore } from '../../../store/displayStore'
-import { useScheduleStore, Shift } from '../../../store/scheduleStore'
+import { useActiveEmployees, useScheduleStore, Shift } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore } from '../../../store/scheduleBlocksStore'
 import { useSchedulePreferencesStore } from '../../../store/schedulePreferencesStore'
 import { useScheduleExceptionsStore, type ScheduleException } from '../../../store/scheduleExceptionsStore'
@@ -71,6 +71,7 @@ export function PrintableScheduleModal({ open, onClose, weekStart }: PrintableSc
   const [captureMessage, setCaptureMessage] = useState('')
   const { companyName, storeNumber } = useDisplayStore()
   const { employees, shifts } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const exceptions = useScheduleExceptionsStore((s) => s.exceptions)
   const showShiftNames = useSchedulePreferencesStore((s) => s.showShiftNames)
@@ -87,7 +88,7 @@ export function PrintableScheduleModal({ open, onClose, weekStart }: PrintableSc
     weekShifts.some((shift) => shift.employeeId === employee.id)
     || weekExceptions.some((exception) => exception.employeeId === employee.id && (exception.type === 'pto' || exception.type === 'sick'))
   )
-  const displayedEmployees = scheduledEmployees.length > 0 ? scheduledEmployees : employees
+  const displayedEmployees = scheduledEmployees.length > 0 ? scheduledEmployees : activeEmployees
   const shiftHourValues = weekShifts.map(shiftHours)
   const canShowHours = shiftHourValues.every((hours) => hours !== null)
   const totalHours = canShowHours ? shiftHourValues.reduce((sum, hours) => sum + (hours ?? 0), 0) : null

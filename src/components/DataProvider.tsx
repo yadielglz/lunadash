@@ -19,7 +19,7 @@ import type { ScheduleException } from '../store/scheduleExceptionsStore'
 import { normalizeStoreId } from '../lib/storeIds'
 
 type StoreScopedRow = { id: string; store_id: string }
-type EmployeeRow = StoreScopedRow & { name: string; role: string; color: string; sort_order?: number | null }
+type EmployeeRow = StoreScopedRow & { name: string; role: string; color: string; sort_order?: number | null; active?: boolean }
 type ShiftRow = StoreScopedRow & {
   employee_id: string
   date: string
@@ -109,6 +109,7 @@ const employeeFromRow = (r: EmployeeRow): Employee => ({
   role: r.role,
   color: r.color,
   sortOrder: r.sort_order ?? undefined,
+  active: r.active ?? true,
 })
 
 function sortEmployees(employees: Employee[]) {

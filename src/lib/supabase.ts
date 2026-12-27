@@ -68,7 +68,7 @@ type DbSettings = {
 export type StoreSummary = DbSettings
 
 type DbEmployee = {
-  id: string; store_id: string; name: string; role: string; color: string; sort_order?: number | null; created_at: string
+  id: string; store_id: string; name: string; role: string; color: string; sort_order?: number | null; active?: boolean; created_at: string
 }
 
 type DbShift = {
@@ -488,7 +488,7 @@ export async function dbGetEmployees(storeId: string): Promise<Employee[]> {
 }
 
 function dbToEmployee(r: DbEmployee): Employee {
-  return { id: r.id, storeId: r.store_id, name: r.name, role: r.role, color: r.color, sortOrder: r.sort_order ?? undefined }
+  return { id: r.id, storeId: r.store_id, name: r.name, role: r.role, color: r.color, sortOrder: r.sort_order ?? undefined, active: r.active ?? true }
 }
 
 function compareEmployees(a: Employee, b: Employee) {
@@ -499,12 +499,13 @@ function compareEmployees(a: Employee, b: Employee) {
 }
 
 function employeePatchToDb(patch: Partial<Employee>) {
-  const dbPatch: Record<string, string | number | undefined> = {}
+  const dbPatch: Record<string, string | number | boolean | undefined> = {}
   if (patch.name !== undefined) dbPatch.name = patch.name
   if (patch.role !== undefined) dbPatch.role = patch.role
   if (patch.color !== undefined) dbPatch.color = patch.color
   if (patch.storeId !== undefined) dbPatch.store_id = normalizeStoreId(patch.storeId)
   if (patch.sortOrder !== undefined) dbPatch.sort_order = patch.sortOrder
+  if (patch.active !== undefined) dbPatch.active = patch.active
   return dbPatch
 }
 

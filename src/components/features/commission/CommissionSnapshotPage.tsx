@@ -16,7 +16,7 @@ import { Modal } from '../../ui/Modal'
 import { EmptyState, ModuleHeader, SegmentedControl } from '../../ui/ModulePrimitives'
 import { useCommissionSnapshotStore, type CommissionSnapshot } from '../../../store/commissionSnapshotStore'
 import { useUiStore } from '../../../store/uiStore'
-import { useScheduleStore, type Employee } from '../../../store/scheduleStore'
+import { useActiveEmployees, type Employee } from '../../../store/scheduleStore'
 import { normalizeStoreId } from '../../../lib/storeIds'
 import { cn } from '../../../lib/utils'
 import { dbGetCommissionSnapshots } from '../../../lib/supabase'
@@ -724,7 +724,7 @@ function isCommissionableEmployee(employee: Employee, storeId: string) {
 
 export function CommissionSnapshotPage() {
   const { snapshots, addSnapshot, updateSnapshot, removeSnapshot } = useCommissionSnapshotStore()
-  const employees = useScheduleStore((s) => s.employees)
+  const employees = useActiveEmployees()
   const { accessLabel, accessRole, storeId } = useUiStore()
   const [selectedDate, setSelectedDate] = useState(todayKey())
   const [summaryMode, setSummaryMode] = useState<SummaryMode>('daily')

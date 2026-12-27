@@ -44,6 +44,12 @@ function templateShiftsToShifts(templateShifts: TemplateShift[], weekStart: Date
   }))
 }
 
+/** Copied weeks and templates can still name people who have left. */
+function withoutInactive(shifts: Omit<Shift, 'id'>[], employees: Employee[]) {
+  const inactive = new Set(employees.filter((employee) => employee.active === false).map((employee) => employee.id))
+  return shifts.filter((shift) => !inactive.has(shift.employeeId))
+}
+
 function ScheduleTemplatesModal({
   open,
   onClose,
@@ -96,7 +102,7 @@ function ScheduleTemplatesModal({
   const applyTemplate = () => {
     if (!selectedTemplate) return
     if (replaceExisting) removeShifts(weekShifts.map((shift) => shift.id))
-    addShifts(templateShiftsToShifts(selectedTemplate.shifts, weekStart))
+    addShifts(withoutInactive(templateShiftsToShifts(selectedTemplate.shifts, weekStart), employees))
     onClose()
   }
 
@@ -792,7 +798,7 @@ function MobileWeeklySchedule({
 }
 
 export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
-  const { employees, shifts, addShift, addShifts, updateShift, removeShifts, reorderEmployees } = useScheduleStore()
+  const { employees: allEmployees, shifts, addShift, addShifts, updateShift, removeShifts, reorderEmployees } = useScheduleStore()
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const weekStartsOn = useSchedulePreferencesStore((s) => s.weekStartsOn)
   const showShiftNames = useSchedulePreferencesStore((s) => s.showShiftNames)
@@ -821,6 +827,10 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
   const previousWeekDates = weekDates(previousWeekStart)
   const currentWeekShifts = shifts.filter((shift) => currentWeekDates.includes(shift.date))
   const previousWeekShifts = shifts.filter((shift) => previousWeekDates.includes(shift.date))
+  // Someone who has left still shows in the weeks they worked.
+  const employees = allEmployees.filter((employee) => (
+    employee.active !== false || currentWeekShifts.some((shift) => shift.employeeId === employee.id)
+  ))
   const currentWeekExceptions = exceptions.filter((exception) => currentWeekDates.includes(exception.date))
   const blockColors = new Map(blocks.map((block) => [block.name, block.color]))
   const coverageAlerts = buildCoverageAlerts(currentWeekShifts, employees, blocks, currentWeekDates, storeHours, currentWeekExceptions)
@@ -843,7 +853,7 @@ export function WeeklyGrid({ canEdit = false }: { canEdit?: boolean }) {
     if (previousWeekShifts.length === 0) return
     const shouldReplace = currentWeekShifts.length === 0 || window.confirm('Replace shifts already scheduled in this week?')
     if (shouldReplace) removeShifts(currentWeekShifts.map((shift) => shift.id))
-    addShifts(templateShiftsToShifts(shiftsToTemplateShifts(previousWeekShifts, previousWeekDates), weekStart))
+    addShifts(withoutInactive(templateShiftsToShifts(shiftsToTemplateShifts(previousWeekShifts, previousWeekDates), weekStart), allEmployees))
   }
 
   const duplicateShift = (shift: Shift) => {

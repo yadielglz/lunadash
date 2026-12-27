@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { addDays, format, startOfWeek } from 'date-fns'
-import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, GripVertical, ImageUp, LayoutGrid, Plus, Settings, Trash2, Edit2, Save, Store, SlidersHorizontal, Users } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, GripVertical, ImageUp, LayoutGrid, Plus, Settings, Trash2, Edit2, Save, Store, SlidersHorizontal, UserX, Users } from 'lucide-react'
 import { toPng } from 'html-to-image'
 import { WeeklyGrid } from './WeeklyGrid'
 import { MonthlyCalendar } from './MonthlyCalendar'
@@ -12,7 +12,7 @@ import { Button } from '../../ui/Button'
 import { Input, Select } from '../../ui/Input'
 import { Toggle } from '../../ui/Toggle'
 import { EmptyState, ModuleHeader } from '../../ui/ModulePrimitives'
-import { useScheduleStore, type Shift } from '../../../store/scheduleStore'
+import { useActiveEmployees, useScheduleStore, type Employee, type Shift } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore, type ScheduleBlock } from '../../../store/scheduleBlocksStore'
 import { useSchedulePreferencesStore, WEEKDAY_OPTIONS, type WeekStartDay } from '../../../store/schedulePreferencesStore'
 import { dbSaveScheduleSnapshot } from '../../../lib/supabase'
@@ -21,6 +21,7 @@ import { useUiStore } from '../../../store/uiStore'
 import { useDisplayStore } from '../../../store/displayStore'
 import { WEEKDAY_KEYS, WEEKDAY_LABELS, type StoreHours } from '../../../lib/storeHours'
 import { useScheduleExceptionsStore, type ScheduleExceptionType } from '../../../store/scheduleExceptionsStore'
+import { deleteEmployee, markInactive } from '../../../lib/employeeStatus'
 import { StorePickerButton } from '../../shared/StorePickerButton'
 import { formatShiftTime, hexToRgba, timeToMinutes, localDateKey } from '../../../lib/utils'
 
@@ -113,8 +114,32 @@ function formatExceptionDateRange(group: ExceptionGroup) {
   return `${group.startDate} to ${group.endDate}`
 }
 
+function InactiveEmployees() {
+  const { employees, updateEmployee } = useScheduleStore()
+  const inactive = employees.filter((employee) => employee.active === false)
+  if (!inactive.length) return null
+  return (
+    <details className="rounded-lg border border-[var(--border)]">
+      <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-[var(--text)]">Inactive ({inactive.length})</summary>
+      <ul className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+        {inactive.map((employee: Employee) => (
+          <li key={employee.id} className="flex items-center gap-2 px-3 py-2">
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium text-[var(--text)]">{employee.name}</div>
+              <div className="truncate text-xs text-[var(--text-tertiary)]">{employee.role}</div>
+            </div>
+            <Button size="xs" onClick={() => updateEmployee(employee.id, { active: true })} aria-label={`Make ${employee.name} active`}>Make active</Button>
+            <Button size="icon-sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => deleteEmployee(employee)} aria-label={`Delete ${employee.name}`} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 function EmployeeManagerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { employees, addEmployee, removeEmployee, updateEmployee, reorderEmployees } = useScheduleStore()
+  const { addEmployee, updateEmployee, reorderEmployees } = useScheduleStore()
+  const employees = useActiveEmployees()
   const [name, setName] = useState('')
   const [role, setRole] = useState('Associate')
   const [color, setColor] = useState(COLORS[0])
@@ -205,11 +230,12 @@ function EmployeeManagerModal({ open, onClose }: { open: boolean; onClose: () =>
                   <ArrowDown size={12} />
                 </button>
                 <button onClick={() => startEdit(emp.id)} className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-[var(--accent)]"><Edit2 size={12} /></button>
-                <button onClick={() => removeEmployee(emp.id)} className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-[var(--status-danger-text)]"><Trash2 size={12} /></button>
+                <button onClick={() => markInactive(emp)} aria-label={`Mark ${emp.name} inactive`} title="Mark inactive" className="p-1 rounded hover:bg-[var(--reveal-bg)] text-[var(--text-tertiary)] hover:text-[var(--status-danger-text)]"><UserX size={12} /></button>
               </div>
             </div>
           ))}
         </div>
+        <InactiveEmployees />
       </div>
     </Modal>
   )
@@ -311,7 +337,8 @@ function StoreHoursModal({ open, onClose }: { open: boolean; onClose: () => void
 const BLOCK_COLORS = ['#0078d4','#7c5ff5','#e74856','#16c60c','#f7630c','#00b7c3','#e3008c','#8764b8','#10893e']
 
 function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { employees, addEmployee, removeEmployee, updateEmployee, reorderEmployees } = useScheduleStore()
+  const { addEmployee, updateEmployee, reorderEmployees } = useScheduleStore()
+  const employees = useActiveEmployees()
   const { weekStartsOn, setWeekStartsOn } = useSchedulePreferencesStore()
   const { blocks, addBlock, updateBlock, removeBlock } = useScheduleBlocksStore()
   const [employeeName, setEmployeeName] = useState('')
@@ -477,11 +504,12 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
                   <button onClick={() => moveEmployee(index, -1)} disabled={index === 0} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)] disabled:opacity-30"><ArrowUp size={12} /></button>
                   <button onClick={() => moveEmployee(index, 1)} disabled={index === employees.length - 1} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)] disabled:opacity-30"><ArrowDown size={12} /></button>
                   <button onClick={() => startEditEmployee(employee.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--accent)]"><Edit2 size={12} /></button>
-                  <button onClick={() => removeEmployee(employee.id)} className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"><Trash2 size={12} /></button>
+                  <button onClick={() => markInactive(employee)} aria-label={`Mark ${employee.name} inactive`} title="Mark inactive" className="rounded p-1 text-[var(--text-tertiary)] hover:bg-[var(--reveal-bg)] hover:text-[var(--status-danger-text)]"><UserX size={12} /></button>
                 </div>
               </div>
             ))}
           </div>
+          <InactiveEmployees />
         </div>
 
         <div className="space-y-4">
@@ -560,6 +588,7 @@ function SchedulerSettingsModal({ open, onClose }: { open: boolean; onClose: () 
 
 function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { employees } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
   const { exceptions, addException, removeException } = useScheduleExceptionsStore()
   const [type, setType] = useState<ScheduleExceptionType>('call_out')
   const [employeeId, setEmployeeId] = useState('')
@@ -572,7 +601,7 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
 
   useEffect(() => {
     if (!open) return
-    setEmployeeId(employees[0]?.id ?? '')
+    setEmployeeId(activeEmployees[0]?.id ?? '')
     const today = localDateKey()
     setDate(today)
     setEndDate(today)
@@ -580,7 +609,7 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
     setStartTime('10:00')
     setEndTime('21:00')
     setNote('')
-  }, [employees, open])
+  }, [activeEmployees, open])
 
   const save = () => {
     const isStoreLevel = type === 'holiday' || type === 'blackout'
@@ -654,7 +683,7 @@ function ScheduleExceptionsModal({ open, onClose }: { open: boolean; onClose: ()
             <div className="mt-3">
               <Select label="Employee" value={employeeId} onChange={(event: React.ChangeEvent<HTMLSelectElement>) => setEmployeeId(event.target.value)}>
                 <option value="" disabled>Select employee</option>
-                {employees.map((employee) => (
+                {activeEmployees.map((employee) => (
                   <option key={employee.id} value={employee.id}>{employee.name}</option>
                 ))}
               </Select>
@@ -804,6 +833,7 @@ function MobileScheduleWeek({
   const [capturing, setCapturing] = useState(false)
   const [captureMessage, setCaptureMessage] = useState('')
   const { employees, shifts } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const exceptions = useScheduleExceptionsStore((s) => s.exceptions)
   const storeId = useUiStore((s) => s.storeId)
@@ -828,7 +858,7 @@ function MobileScheduleWeek({
   const scheduledEmployees = employees.filter((employee) =>
     weekShifts.some((shift) => shift.employeeId === employee.id)
   )
-  const displayedEmployees = scheduledEmployees.length > 0 ? scheduledEmployees : employees
+  const displayedEmployees = scheduledEmployees.length > 0 ? scheduledEmployees : activeEmployees
   const shiftHourValues = weekShifts.map(shiftHours)
   const canShowHours = shiftHourValues.every((hours) => hours !== null)
   const totalHours = canShowHours ? shiftHourValues.reduce((sum, hours) => sum + (hours ?? 0), 0) : null
@@ -1214,6 +1244,7 @@ export function SchedulePage() {
   const [mobileShiftModalOpen, setMobileShiftModalOpen] = useState(false)
   const [mobileEditShift, setMobileEditShift] = useState<Shift | undefined>(undefined)
   const { employees, shifts } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
   const showShiftNames = useSchedulePreferencesStore((s) => s.showShiftNames)
   const showShiftNotes = useSchedulePreferencesStore((s) => s.showShiftNotes)
   const showEmployeeRoles = useSchedulePreferencesStore((s) => s.showEmployeeRoles)
@@ -1273,7 +1304,7 @@ export function SchedulePage() {
       <ModuleHeader
         title="Schedule"
         description={storeId === 'main' ? 'Choose a store to review and edit its schedule.' : 'Plan weekly coverage, manage exceptions, and keep the team aligned.'}
-        meta={<span>{storeId === 'main' ? 'No store selected' : `${employees.length} ${employees.length === 1 ? 'person' : 'people'}`}</span>}
+        meta={<span>{storeId === 'main' ? 'No store selected' : `${activeEmployees.length} ${activeEmployees.length === 1 ? 'person' : 'people'}`}</span>}
         actions={
         <div className="schedule-header-actions flex flex-wrap items-center justify-end gap-2">
           <div className="relative flex-shrink-0">

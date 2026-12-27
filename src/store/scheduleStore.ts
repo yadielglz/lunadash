@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import { format } from 'date-fns'
 import {
@@ -16,6 +17,8 @@ export interface Employee {
   color: string
   sortOrder?: number
   avatar?: string
+  /** False once someone has left. */
+  active?: boolean
 }
 
 export interface Shift {
@@ -87,7 +90,10 @@ export const useScheduleStore = create<ScheduleState>()((set, get) => ({
   },
 
   reorderEmployees: (employees) => {
-    const ordered = employees.map((employee, index) => ({ ...employee, sortOrder: index }))
+    // Anyone hidden from the list being sorted has to stay in the store.
+    const listed = new Set(employees.map((employee) => employee.id))
+    const rest = get().employees.filter((employee) => !listed.has(employee.id))
+    const ordered = [...employees, ...rest].map((employee, index) => ({ ...employee, sortOrder: index }))
     set({ employees: ordered })
     ordered.forEach((employee) => dbUpdateEmployee(employee.id, { sortOrder: employee.sortOrder }))
   },
@@ -154,3 +160,9 @@ export const useScheduleStore = create<ScheduleState>()((set, get) => ({
     })
   },
 }))
+
+/** People who still work here. Use the full list to look up names on past shifts. */
+export function useActiveEmployees() {
+  const employees = useScheduleStore((s) => s.employees)
+  return useMemo(() => employees.filter((employee) => employee.active !== false), [employees])
+}

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { Input, Select } from '../../ui/Input'
-import { useScheduleStore, Shift } from '../../../store/scheduleStore'
+import { useActiveEmployees, useScheduleStore, Shift } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore, ScheduleBlock } from '../../../store/scheduleBlocksStore'
 import { useScheduleExceptionsStore } from '../../../store/scheduleExceptionsStore'
 import { useEmployeeInsightsStore } from '../../../store/employeeInsightsStore'
@@ -30,12 +30,13 @@ function legacyBlockForShift(shift: Shift): ScheduleBlock {
 
 export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, editShift }: Props) {
   const { employees, addShift, updateShift, removeShift } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const exceptions = useScheduleExceptionsStore((s) => s.exceptions)
   const preferences = useEmployeeInsightsStore((s) => s.preferences)
   const loadInsights = useEmployeeInsightsStore((s) => s.loadInsights)
 
-  const [employeeId, setEmployeeId] = useState(employees[0]?.id ?? '')
+  const [employeeId, setEmployeeId] = useState(activeEmployees[0]?.id ?? '')
   const [date, setDate]             = useState(initialDate ?? localDateKey())
   const [blockId, setBlockId]       = useState(blocks[0]?.id ?? '')
   const [manualTime, setManualTime] = useState(false)
@@ -72,7 +73,7 @@ export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, edit
       setManualEndTime(editShift.endTime)
       setManualNote(editShift.note ?? '')
     } else {
-      setEmployeeId(initialEmployeeId || employees[0]?.id || '')
+      setEmployeeId(initialEmployeeId || activeEmployees[0]?.id || '')
       setDate(initialDate ?? localDateKey())
       setBlockId(sortedBlocks[0]?.id ?? '')
       setManualTime(false)
@@ -81,7 +82,7 @@ export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, edit
       setManualEndTime(sortedBlocks[0]?.endTime ?? '17:00')
       setManualNote(sortedBlocks[0]?.note ?? '')
     }
-  }, [editShift, initialDate, initialEmployeeId, employees, open, sortedBlocks])
+  }, [editShift, initialDate, initialEmployeeId, activeEmployees, open, sortedBlocks])
 
   useEffect(() => {
     if (!selectedBlock || manualTime) return
@@ -138,7 +139,7 @@ export function ShiftModal({ open, onClose, initialDate, initialEmployeeId, edit
     <Modal open={open} onClose={onClose} title={editShift ? 'Edit Shift' : 'Add Shift'} size="sm">
       <div className="space-y-4">
         <Select label="Employee" value={employeeId} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEmployeeId(e.target.value)}>
-          {employees.map((e) => (
+          {employees.filter((e) => e.active !== false || e.id === employeeId).map((e) => (
             <option key={e.id} value={e.id}>{e.name} — {e.role}</option>
           ))}
         </Select>

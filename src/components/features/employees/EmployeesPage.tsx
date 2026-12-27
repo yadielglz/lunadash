@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { CalendarDays, Printer, Save, Trash2, UserRound } from 'lucide-react'
+import { CalendarDays, Printer, Save, Trash2, UserRound, UserX } from 'lucide-react'
 import { format } from 'date-fns'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { Input, Select } from '../../ui/Input'
 import { EmptyState, ModuleHeader } from '../../ui/ModulePrimitives'
-import { useScheduleStore, type Employee } from '../../../store/scheduleStore'
+import { useActiveEmployees, useScheduleStore, type Employee } from '../../../store/scheduleStore'
 import { useScheduleBlocksStore } from '../../../store/scheduleBlocksStore'
 import {
   useEmployeeInsightsStore,
@@ -15,6 +15,7 @@ import { useCommissionSnapshotStore, type CommissionSnapshot } from '../../../st
 import { dbGetStores, type StoreSummary } from '../../../lib/supabase'
 import { normalizeStoreId } from '../../../lib/storeIds'
 import { useUiStore } from '../../../store/uiStore'
+import { deleteEmployee, markInactive } from '../../../lib/employeeStatus'
 import { formatMoney } from '../../../lib/performanceSheet'
 
 const COLORS = ['#0078d4', '#7c5ff5', '#e74856', '#16c60c', '#f7630c', '#00b7c3', '#e3008c', '#8764b8', '#10893e']
@@ -207,10 +208,12 @@ function buildEmployeeCommissionReportHtml(params: {
 
 export function EmployeesPage() {
   const { employees, updateEmployee } = useScheduleStore()
+  const activeEmployees = useActiveEmployees()
+  const team = [...activeEmployees, ...employees.filter((employee) => employee.active === false)]
   const blocks = useScheduleBlocksStore((s) => s.blocks)
   const { accessRole, storeId, setTab } = useUiStore()
   const canChooseStore = accessRole === 'admin' || accessRole === 'district_manager'
-  const [selectedId, setSelectedId] = useState(employees[0]?.id ?? '')
+  const [selectedId, setSelectedId] = useState(activeEmployees[0]?.id ?? '')
   const [stores, setStores] = useState<StoreSummary[]>([])
   const [storesLoading, setStoresLoading] = useState(false)
   const [message, setMessage] = useState('')
@@ -226,7 +229,7 @@ export function EmployeesPage() {
   const removeSale = useEmployeeInsightsStore((s) => s.removeSale)
   const commissionSnapshots = useCommissionSnapshotStore((s) => s.snapshots)
 
-  const selectedEmployee = employees.find((employee) => employee.id === selectedId) ?? employees[0]
+  const selectedEmployee = employees.find((employee) => employee.id === selectedId) ?? team[0]
   const employeeSales = useMemo(() => (
     selectedEmployee
       ? sales
@@ -346,14 +349,14 @@ export function EmployeesPage() {
     <div className="operations-page employees-page flex h-full flex-col">
       <ModuleHeader
         title="Team"
-        description={`${employees.length} people`}
+        description={`${activeEmployees.length} ${activeEmployees.length === 1 ? 'person' : 'people'}`}
         meta={message ? <span className="font-medium text-[var(--accent)]" role="status">{message}</span> : undefined}
       />
 
       <div className="operations-content grid flex-1 grid-cols-[minmax(0,1fr)] content-start overflow-y-auto lg:content-stretch lg:grid-cols-[18rem_minmax(0,1fr)] lg:overflow-hidden">
         <aside className="employee-selector min-w-0 border-b border-[var(--border)] px-2 pb-3 sm:px-3 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:pl-5">
           <div className="flex gap-1 overflow-x-auto lg:block lg:space-y-1">
-            {employees.map((employee) => {
+            {team.map((employee) => {
               const active = selectedEmployee?.id === employee.id
               const employeeTotal = sales
                 .filter((sale) => sale.employeeId === employee.id && sale.saleDate.startsWith(monthKey))
@@ -371,6 +374,7 @@ export function EmployeesPage() {
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: employee.color }} />
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text)]">{employee.name}</span>
+                    {employee.active === false && <span className="shrink-0 rounded-md bg-[var(--surface-2)] px-1.5 py-0.5 text-2xs font-medium text-[var(--text-secondary)]">Inactive</span>}
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2 text-2xs text-[var(--text-tertiary)]">
                     <span className="truncate">{employee.role}</span>
@@ -422,7 +426,15 @@ export function EmployeesPage() {
                       </div>
                     </div>
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {selectedEmployee.active === false ? (
+                      <>
+                        <Button size="sm" variant="ghost" icon={<Trash2 size={13} />} onClick={() => deleteEmployee(selectedEmployee)}>Delete</Button>
+                        <Button size="sm" onClick={() => { updateEmployee(selectedEmployee.id, { active: true }); setMessage(`${selectedEmployee.name} is active again.`) }}>Make active</Button>
+                      </>
+                    ) : (
+                      <Button size="sm" variant="ghost" icon={<UserX size={13} />} onClick={() => { if (markInactive(selectedEmployee)) setMessage(`${selectedEmployee.name} is now inactive. Past shifts are kept.`) }}>Mark inactive</Button>
+                    )}
                     <Button size="sm" variant="primary" icon={<Save size={13} />} onClick={saveProfile}>
                       Save profile
                     </Button>

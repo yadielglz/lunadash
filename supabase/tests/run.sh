@@ -11,6 +11,7 @@ $as "$bin/pg_ctl" -D "$work/db" -o "-k $work -c listen_addresses='' -c fsync=off
 sql() { $as "$bin/psql" -h "$work" -U postgres -v ON_ERROR_STOP=1 -q -X "$@"; }
 cat "$here/stub_supabase.sql" "$here/live_tables.sql" "$here/seed.sql" | sql
 cat "$here"/../migrations/*_device_sessions.sql | sql
+cat "$here"/../migrations/*_employee_active.sql | sql
 cat "$here/access_before.sql" | sql
 cat "$here/../rollout/lock_down_access.sql" | sql
 cat "$here/access_after.sql" | sql

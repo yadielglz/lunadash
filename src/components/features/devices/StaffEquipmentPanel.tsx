@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react'
 import { Plus, RefreshCw } from 'lucide-react'
 import { supabase } from '../../../lib/supabase'
-import { useScheduleStore } from '../../../store/scheduleStore'
+import { useActiveEmployees } from '../../../store/scheduleStore'
 import { Button } from '../../ui/Button'
 import { Input } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
@@ -34,7 +34,7 @@ export function StaffEquipmentPanel({ storeId }: { storeId: string }) {
   const [draft, setDraft] = useState<EquipmentDraft | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const employees = useScheduleStore((state) => state.employees)
+  const employees = useActiveEmployees()
   const rosterId = useId()
 
   const loadEntries = useCallback(async (signal?: AbortSignal) => {

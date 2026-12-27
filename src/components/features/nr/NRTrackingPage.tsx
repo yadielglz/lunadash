@@ -390,7 +390,7 @@ export function NRTrackingPage() {
             <Input label="Sale date" type="date" value={draft.saleDate} onChange={(event) => setDraft((current) => current ? { ...current, saleDate: event.target.value } : null)} />
             <Select label="Employee (optional)" value={draft.employeeId} onChange={(event) => setDraft((current) => current ? { ...current, employeeId: event.target.value } : null)}>
               <option value="">Not assigned</option>
-              {storeEmployees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+              {storeEmployees.filter((employee) => employee.active !== false || employee.id === draft.employeeId).map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
             </Select>
             <div className="sm:col-span-2"><Textarea label="Notes (optional)" rows={1} value={draft.notes} onChange={(event) => setDraft((current) => current ? { ...current, notes: event.target.value } : null)} /></div>
           </div>
