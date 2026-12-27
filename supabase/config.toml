@@ -432,3 +432,8 @@ entrypoint = "./functions/update-demo-sheet/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/update-appointment-sheet/index.ts"
+
+[functions.read-schedule-photo]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/read-schedule-photo/index.ts"

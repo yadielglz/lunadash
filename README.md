@@ -85,6 +85,15 @@ The Google Sheets the app reads are separate. Anyone with a sheet's link can ope
 
 Data is scoped by the Store Data ID saved in Settings. Every device that should share one store workspace must use the same Store Data ID.
 
+### Schedule import from a photo
+
+Managers can photograph the printed weekly schedule and import it from the Schedule page. The `read-schedule-photo` function sends the photo to the Claude API and returns the shifts for review; it never writes to the database, and nothing is saved until the manager confirms.
+
+1. Create an API key at [platform.claude.com](https://platform.claude.com) and add it as the `ANTHROPIC_API_KEY` Edge Function secret in Supabase.
+2. Deploy the function: `supabase functions deploy read-schedule-photo`.
+
+Photos contain staff names. LunaDash does not store them; Anthropic may keep API data for up to 30 days.
+
 ## Deployment
 
 The project includes `netlify.toml` and `public/_redirects` for Netlify SPA routing. A normal Netlify build can use:

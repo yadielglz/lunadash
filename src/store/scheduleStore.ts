@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { format } from 'date-fns'
 import {
   dbInsertEmployee, dbUpdateEmployee, dbDeleteEmployee,
-  dbInsertShift, dbUpdateShift, dbDeleteShift,
+  dbInsertShift, dbUpdateShift, dbDeleteShift, dbInsertShifts, dbDeleteShifts,
 } from '../lib/supabase'
 import { currentStoreId } from './currentStoreId'
 
@@ -47,6 +47,8 @@ interface ScheduleState {
   removeShift: (id: string) => void
   addShifts: (shifts: Omit<Shift, 'id'>[]) => void
   removeShifts: (ids: string[]) => void
+  /** Confirms each save before updating the screen. Throws when one fails. */
+  importShifts: (shifts: Omit<Shift, 'id'>[], replaceIds: string[]) => Promise<void>
 
   setSelectedDate: (date: string) => void
   getShiftsForDate: (date: string) => Shift[]
@@ -119,6 +121,23 @@ export const useScheduleStore = create<ScheduleState>()((set, get) => ({
     const idSet = new Set(ids)
     set((s) => ({ shifts: s.shifts.filter((sh) => !idSet.has(sh.id)) }))
     ids.forEach(dbDeleteShift)
+  },
+
+  importShifts: async (shifts, replaceIds) => {
+    const storeId = currentStoreId()
+    const newShifts: Shift[] = shifts.map((shift) => ({ ...shift, id: crypto.randomUUID(), storeId }))
+    // New ones go in first, so a failure never leaves a day empty.
+    if (newShifts.length) {
+      await dbInsertShifts(newShifts, storeId)
+      const added = new Set(newShifts.map((shift) => shift.id))
+      // The live feed may have delivered some of these already.
+      set((s) => ({ shifts: [...s.shifts.filter((sh) => !added.has(sh.id)), ...newShifts] }))
+    }
+    if (replaceIds.length) {
+      await dbDeleteShifts(replaceIds, storeId)
+      const removed = new Set(replaceIds)
+      set((s) => ({ shifts: s.shifts.filter((sh) => !removed.has(sh.id)) }))
+    }
   },
 
   setSelectedDate: (date) => set({ selectedDate: date }),

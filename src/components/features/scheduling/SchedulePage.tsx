@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import { addDays, format, startOfWeek } from 'date-fns'
-import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, GripVertical, LayoutGrid, Plus, Settings, Trash2, Edit2, Save, Store, SlidersHorizontal, Users } from 'lucide-react'
+import { AlertTriangle, ArrowDown, ArrowUp, Calendar, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, GripVertical, ImageUp, LayoutGrid, Plus, Settings, Trash2, Edit2, Save, Store, SlidersHorizontal, Users } from 'lucide-react'
 import { toPng } from 'html-to-image'
 import { WeeklyGrid } from './WeeklyGrid'
 import { MonthlyCalendar } from './MonthlyCalendar'
 import { ShiftModal } from './ShiftModal'
+import { ImportScheduleModal } from './ImportScheduleModal'
 import { Modal } from '../../ui/Modal'
 import { Button } from '../../ui/Button'
 import { Input, Select } from '../../ui/Input'
@@ -782,6 +783,7 @@ function MobileScheduleWeek({
   canEditSchedule,
   onAddShift,
   onEditShift,
+  onImport,
   onManageEmployees,
   onManageHours,
   onManageExceptions,
@@ -791,6 +793,7 @@ function MobileScheduleWeek({
   canEditSchedule: boolean
   onAddShift: () => void
   onEditShift: (shift: Shift) => void
+  onImport: () => void
   onManageEmployees: () => void
   onManageHours: () => void
   onManageExceptions: () => void
@@ -1065,6 +1068,7 @@ function MobileScheduleWeek({
         <div className="space-y-4 p-4">
           {storeId !== 'main' && canEditSchedule && (
             <div className="mobile-schedule-actions grid grid-cols-2 gap-2" data-capture-exclude="true">
+              <Button className="col-span-2" size="sm" variant="secondary" icon={<ImageUp size={13} />} onClick={onImport}>Import from photo</Button>
               <Button size="sm" variant="secondary" icon={<Users size={13} />} onClick={onManageEmployees}>Employees</Button>
               <Button size="sm" variant="secondary" icon={<Clock size={13} />} onClick={onManageHours}>Store Hours</Button>
               <Button size="sm" variant="secondary" icon={<AlertTriangle size={13} />} onClick={onManageExceptions}>Exceptions</Button>
@@ -1206,6 +1210,7 @@ export function SchedulePage() {
   const [hoursModalOpen, setHoursModalOpen] = useState(false)
   const [exceptionsModalOpen, setExceptionsModalOpen] = useState(false)
   const [settingsModalOpen, setSettingsModalOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
   const [mobileShiftModalOpen, setMobileShiftModalOpen] = useState(false)
   const [mobileEditShift, setMobileEditShift] = useState<Shift | undefined>(undefined)
   const { employees, shifts } = useScheduleStore()
@@ -1258,6 +1263,7 @@ export function SchedulePage() {
         setMobileEditShift(shift)
         setMobileShiftModalOpen(true)
       }}
+      onImport={() => setImportOpen(true)}
       onManageEmployees={() => setEmpModalOpen(true)}
       onManageHours={() => setHoursModalOpen(true)}
       onManageExceptions={() => setExceptionsModalOpen(true)}
@@ -1319,6 +1325,9 @@ export function SchedulePage() {
           )}
           {canEditSchedule && (
             <>
+              <Button className="flex-shrink-0" size="sm" variant="secondary" icon={<ImageUp size={13} />} onClick={() => setImportOpen(true)} disabled={storeId === 'main'}>
+                Import photo
+              </Button>
               <Button
                 className="flex-shrink-0"
                 size="sm"
@@ -1385,6 +1394,10 @@ export function SchedulePage() {
       {canEditSchedule && <StoreHoursModal open={hoursModalOpen} onClose={() => setHoursModalOpen(false)} />}
       {canEditSchedule && <ScheduleExceptionsModal open={exceptionsModalOpen} onClose={() => setExceptionsModalOpen(false)} />}
     </div>
+
+    {canEditSchedule && storeId !== 'main' && (
+      <ImportScheduleModal key={storeId} open={importOpen} onClose={() => setImportOpen(false)} />
+    )}
 
     <div className="sm:hidden">
       {canEditSchedule && (

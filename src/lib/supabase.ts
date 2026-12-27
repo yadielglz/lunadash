@@ -565,6 +565,21 @@ export async function dbInsertShift(s: Shift, storeId: string) {
   throwIfError(error, 'Could not save shift')
 }
 
+/** Saves a set of shifts together: all of them or none. */
+export async function dbInsertShifts(shifts: Shift[], storeId: string) {
+  const sid = normalizeStoreId(storeId)
+  const { error } = await supabase.from('shifts').insert(shifts.map((s) => ({
+    id: s.id, store_id: sid, employee_id: s.employeeId, date: s.date,
+    start_time: s.startTime, end_time: s.endTime, type: s.type, note: s.note ?? '',
+  })))
+  throwIfError(error, 'Could not save the shifts')
+}
+
+export async function dbDeleteShifts(ids: string[], storeId: string) {
+  const { error } = await supabase.from('shifts').delete().eq('store_id', normalizeStoreId(storeId)).in('id', ids)
+  throwIfError(error, 'The new shifts are saved, but the ones they replace could not be removed. Try again')
+}
+
 export async function dbUpdateShift(id: string, s: Partial<Shift>) {
   const patch: DbShiftPatch = {}
   if (s.employeeId !== undefined) patch.employee_id = s.employeeId
