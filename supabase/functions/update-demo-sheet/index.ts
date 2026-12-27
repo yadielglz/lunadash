@@ -1,14 +1,14 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { MANAGER_ROLES, requireSession } from '../_shared/session.ts'
 
 const SPREADSHEET_ID = '1-cfg8m2h1ua_51aRYx_7k9l2HTsr7qHqNl3KH7tXx2M'
+const ROSTER_STORE = '693D'
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
-const ALLOWED_ROLES = new Set(['admin', 'district_manager', 'manager'])
 
 type Payload = {
-  accessId?: string; accessRole?: string; storeCode?: string; rowNumber?: number
+  storeCode?: string; rowNumber?: number
   mdn?: string; make?: string; model?: string; imei?: string; imeiBarcode?: string
   lastChecked?: string; notes?: string; account?: string
   activationStatus?: string; informationMatches?: string; checkedBy?: string
@@ -53,42 +53,12 @@ async function googleAccessToken() {
   return { token: data.access_token as string, email }
 }
 
-async function validateAccess(payload: Payload) {
-  if (!ALLOWED_ROLES.has(payload.accessRole ?? '')) throw new Error('Demo Management requires manager access or above.')
-  if (payload.storeCode?.toUpperCase() !== '693D') throw new Error('This demo roster is assigned to store 693D.')
-  if (payload.accessId === 'built-in-admin' && payload.accessRole === 'admin') return
-  const url = Deno.env.get('SUPABASE_URL')
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!url || !key) throw new Error('Access validation is not configured.')
-  const supabase = createClient(url, key)
-  const { data, error } = await supabase.from('store_access_codes').select('role,is_active,store_id').eq('id', payload.accessId).maybeSingle()
-  const hasValidRole = data?.is_active
-    && ALLOWED_ROLES.has(data.role)
-    && data.role === payload.accessRole
-  if (error || !hasValidRole) {
-    throw new Error('Your manager session is no longer authorized for store 693D.')
-  }
-
-  // District managers and admins are above store scope. Store managers must
-  // have 693D as either their primary store or an explicit store assignment.
-  if (data.role === 'admin' || data.role === 'district_manager' || String(data.store_id).toUpperCase() === '693D') return
-  const { data: assignment, error: assignmentError } = await supabase
-    .from('store_access_assignments')
-    .select('access_id')
-    .eq('access_id', payload.accessId)
-    .ilike('store_id', '693D')
-    .maybeSingle()
-  if (assignmentError || !assignment) {
-    throw new Error('Your manager login is not assigned to store 693D.')
-  }
-}
-
 Deno.serve(async (request: Request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
   if (request.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
   try {
     const payload = await request.json() as Payload
-    await validateAccess(payload)
+    await requireSession(request, MANAGER_ROLES, ROSTER_STORE)
     const rowNumber = Number(payload.rowNumber)
     if (!Number.isInteger(rowNumber) || rowNumber < 2 || rowNumber > 1000) throw new Error('Invalid sheet row.')
     const values = [[clean(payload.mdn, 24), clean(payload.make, 60), clean(payload.model, 80), clean(payload.imei, 30), clean(payload.imeiBarcode, 120), clean(payload.lastChecked, 20), clean(payload.notes, 250), clean(payload.account, 60), clean(payload.activationStatus, 30), clean(payload.informationMatches, 10), clean(payload.checkedBy, 80)]]

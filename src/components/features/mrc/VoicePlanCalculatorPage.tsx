@@ -65,7 +65,7 @@ export function VoicePlanCalculatorPage() {
 
   const addToTracking = () => {
     if (!result) {
-      setError('Choose a voice plan and total voice-line count before adding this sale.')
+      setError('Choose a plan and quantity first.')
       return
     }
     setPending(result)
@@ -75,28 +75,27 @@ export function VoicePlanCalculatorPage() {
   return (
     <PageFrame width="wide">
       <ModuleHeader
-        title="MRC & NR Calculator"
-        description="Calculate voice, Home Internet, tablet, watch, and hotspot sales. NR is derived automatically from MRC × 3.8."
+        title="Plan calculator"
+        meta="Net revenue is the monthly charge × 3.8"
         actions={<Button variant="ghost" icon={<RotateCcw size={14} />} onClick={reset}>Clear</Button>}
       />
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+      <div className="mt-4 grid gap-4 px-4 pb-8 sm:px-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:px-7">
         <Card>
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-[var(--accent)]"><Users size={18} /></span>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text)]">Plan configuration</h2>
-              <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">Only supported plan and line-count combinations are available.</p>
+              <h2 className="text-sm font-semibold text-[var(--text)]">Plan</h2>
             </div>
           </div>
 
           <div className="mt-5 space-y-4">
-            <Select label="Product family" value={productCategory} onChange={(event) => changeProductCategory(event.target.value as ProductCategory)}>
+            <Select label="Product" value={productCategory} onChange={(event) => changeProductCategory(event.target.value as ProductCategory)}>
               {PRODUCT_CATEGORIES.map((category) => <option key={category} value={category}>{PRODUCT_CATEGORY_LABELS[category]}</option>)}
             </Select>
             {productCategory === 'voice' && <>
             <fieldset>
-              <legend className="mb-2 text-xs font-medium text-[var(--text-secondary)]">Sale circumstance</legend>
+              <legend className="mb-2 text-xs font-medium text-[var(--text-secondary)]">Sale type</legend>
               <div className="grid grid-cols-2 gap-2">
                 {(['new-account', 'add-a-line'] as const).map((item) => (
                   <button
@@ -116,18 +115,18 @@ export function VoicePlanCalculatorPage() {
               <option value="">Select a plan</option>
               {VOICE_PLAN_CATEGORIES.map((category) => (
                 <optgroup key={category} label={VOICE_PLAN_CATEGORY_LABELS[category]}>
-                  {getAvailablePlans(category).map((item) => <option key={item.id} value={item.id} disabled={saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{saleType === 'add-a-line' && item.addALineMrc === undefined ? ' · AAL rate unavailable' : ''}</option>)}
+                  {getAvailablePlans(category).map((item) => <option key={item.id} value={item.id} disabled={saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{saleType === 'add-a-line' && item.addALineMrc === undefined ? ' (no add-a-line rate)' : ''}</option>)}
                 </optgroup>
               ))}
             </Select>
 
             {saleType === 'add-a-line' ? (
-              <Select label="Number of add-a-lines" value={lineCount} disabled={!selectedPlan?.addALineMrc} onChange={(event) => { setLineCount(event.target.value); setError('') }}>
+              <Select label="Lines added" value={lineCount} disabled={!selectedPlan?.addALineMrc} onChange={(event) => { setLineCount(event.target.value); setError('') }}>
                 <option value="">Select quantity</option>
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((count) => <option key={count} value={count}>{count} × {formatMoney(selectedPlan?.addALineMrc ?? 0)}</option>)}
               </Select>
             ) : (
-              <Select label="Total voice lines sold" value={lineCount} disabled={!planId} onChange={(event) => { setLineCount(event.target.value); setError('') }}>
+              <Select label="Voice lines" value={lineCount} disabled={!planId} onChange={(event) => { setLineCount(event.target.value); setError('') }}>
                 <option value="">{planId ? 'Select total lines' : 'Select a plan first'}</option>
                 {supportedLines.map((count) => <option key={count} value={count}>{count} {count === 1 ? 'line' : 'lines'} · {formatMoney(getVoicePlanMrc(planId, count))}</option>)}
               </Select>
@@ -156,38 +155,37 @@ export function VoicePlanCalculatorPage() {
         </Card>
 
         <Card className="overflow-hidden">
-          <div className="flex items-start gap-3">
+          <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--status-good-bg)] text-[var(--status-good-text)]"><CircleDollarSign size={18} /></span>
             <div>
-              <h2 className="text-sm font-semibold text-[var(--text)]">Calculation result</h2>
-              <p className="mt-0.5 text-xs text-[var(--text-tertiary)]">MRC is the pricing source of truth. NR is never entered independently.</p>
+              <h2 className="text-sm font-semibold text-[var(--text)]">Result</h2>
             </div>
           </div>
 
           {result ? (
             <div className="mt-5">
               <div className="grid gap-3 sm:grid-cols-2">
-                <ResultMetric label={result.saleType === 'add-a-line' ? 'Incremental MRC' : 'Monthly Recurring Charge'} value={formatMoney(result.mrc)} tone="accent" />
-                <ResultMetric label="Calculated Net Revenue" value={formatMoney(result.nr)} tone="success" />
+                <ResultMetric label={result.saleType === 'add-a-line' ? 'Added monthly charge (MRC)' : 'Monthly charge (MRC)'} value={formatMoney(result.mrc)} tone="accent" />
+                <ResultMetric label="Net revenue (NR)" value={formatMoney(result.nr)} tone="success" />
               </div>
               <dl className="mt-4 divide-y divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-4">
                 <ResultRow label="Selected plan" value={result.planName} />
-                <ResultRow label="Product family" value={PRODUCT_CATEGORY_LABELS[result.productCategory]} />
+                <ResultRow label="Product" value={PRODUCT_CATEGORY_LABELS[result.productCategory]} />
                 {result.productCategory === 'voice' && <ResultRow label="Customer segment" value={VOICE_PLAN_CATEGORY_LABELS[result.category]} />}
                 <ResultRow label="Sale type" value={result.saleType === 'add-a-line' ? 'Add a line' : result.saleType === 'product' ? 'Product activation' : 'New plan sale'} />
                 <ResultRow label={result.productCategory === 'voice' ? 'Voice lines sold' : 'Quantity sold'} value={String(result.lineCount)} />
-                {result.saleType === 'add-a-line' && <ResultRow label="Plan AAL rate" value={`${formatMoney(result.effectiveMrcPerLine)} per line`} />}
-                <ResultRow label="Effective MRC per line" value={formatMoney(result.effectiveMrcPerLine)} />
+                {result.saleType === 'add-a-line' && <ResultRow label="Add-a-line rate" value={`${formatMoney(result.effectiveMrcPerLine)} per line`} />}
+                <ResultRow label="MRC per line" value={formatMoney(result.effectiveMrcPerLine)} />
               </dl>
               <div className="mt-4 flex justify-end">
-                <Button variant="primary" icon={<ArrowRight size={15} />} onClick={addToTracking}>Add to NR Tracking</Button>
+                <Button variant="primary" icon={<ArrowRight size={15} />} onClick={addToTracking}>Add to sales log</Button>
               </div>
             </div>
           ) : (
             <div className="mt-5 flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border)] bg-[var(--surface-2)] px-6 text-center">
               <ShieldCheck size={30} className="text-[var(--text-tertiary)]" />
-              <h3 className="mt-3 text-sm font-semibold text-[var(--text)]">Ready to calculate</h3>
-              <p className="mt-1 max-w-sm text-xs text-[var(--text-tertiary)]">Choose a product family, plan, and quantity to calculate the sale.</p>
+              <h3 className="mt-3 text-sm font-semibold text-[var(--text)]">No plan chosen yet</h3>
+              <p className="mt-1 max-w-sm text-xs text-[var(--text-tertiary)]">Choose a plan and quantity to see its monthly charge and net revenue.</p>
             </div>
           )}
         </Card>

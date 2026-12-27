@@ -316,7 +316,7 @@ export function ReportsPage() {
   const commissionSnapshots = useCommissionSnapshotStore((s) => s.snapshots)
   const employees = useScheduleStore((s) => s.employees)
   const { companyName, storeNumber } = useDisplayStore()
-  const { storeId } = useUiStore()
+  const { accessRole, storeId } = useUiStore()
   const orientation = useReportLayoutStore((s) => s.orientation)
   const previewRef = useRef<HTMLIFrameElement>(null)
   const [mode, setMode] = useState<ReportMode>('store')
@@ -452,7 +452,7 @@ export function ReportsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <OrientationToggle compact />
-            {mode !== 'commission' && (
+            {mode !== 'commission' && accessRole !== 'employee' && (
               <Button size="sm" variant="secondary" icon={<RefreshCw size={13} />} loading={snapshotRunning} onClick={forceSnapshot}>
                 Save snapshot now
               </Button>

@@ -89,7 +89,7 @@ function appointmentTime(row: AppointmentRow) {
 }
 
 export function AppointmentsPage() {
-  const { accessId, accessRole, accessLabel, storeId } = useUiStore()
+  const { accessRole, accessLabel, storeId } = useUiStore()
   const [calendarMonth, setCalendarMonth] = useState(() => {
     const now = new Date()
     return new Date(now.getFullYear(), now.getMonth(), 1)
@@ -242,8 +242,6 @@ export function AppointmentsPage() {
     setMessage('')
     try {
       const result = await updateAppointmentSheet({
-        accessId,
-        accessRole,
         storeCode: normalizedStore,
         week,
         employeeName: employeeName.trim(),

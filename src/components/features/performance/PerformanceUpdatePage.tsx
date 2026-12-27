@@ -92,7 +92,7 @@ function SectionTitle({
 }
 
 export function PerformanceUpdatePage() {
-  const { accessId, accessRole, storeId } = useUiStore()
+  const { accessRole, storeId } = useUiStore()
   const [rows, setRows] = useState<PerformanceRow[]>([])
   const [selectedStoreCode, setSelectedStoreCode] = useState(normalizeStoreId(storeId) === 'main' ? '' : normalizeStoreId(storeId))
   const [draft, setDraft] = useState<Draft>(emptyDraft())
@@ -187,8 +187,6 @@ export function PerformanceUpdatePage() {
     setMessage('')
     try {
       const result = await updatePerformanceSheet({
-        accessId,
-        accessRole: accessRole ?? '',
         storeCode: selectedRow.storeCode,
         updates: Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined)),
       })

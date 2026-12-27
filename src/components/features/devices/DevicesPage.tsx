@@ -72,7 +72,7 @@ type StatusFilter = 'floor' | 'unverified' | 'inactive' | 'offloaded'
 type AuditAction = 'keep' | 'offload' | 'archived' | 'restore'
 
 export function DevicesPage() {
-  const { accessId, accessRole, storeId } = useUiStore()
+  const storeId = useUiStore((s) => s.storeId)
   const { companyName, storeNumber } = useDisplayStore()
   const reportOrientation = useReportLayoutStore((s) => s.orientation)
   const [showStaffEquipment, setShowStaffEquipment] = useState(false)
@@ -194,7 +194,7 @@ export function DevicesPage() {
       checkedBy: verifiedNow ? (useUiStore.getState().accessLabel || device.checkedBy || 'Floor Lead') : device.checkedBy,
     }
     try {
-      await updateDemoDevice({ ...next, accessId, accessRole: accessRole ?? '', storeCode: storeId })
+      await updateDemoDevice({ ...next, storeCode: storeId })
       setDevices((items) => items.map((item) => (item.rowNumber === next.rowNumber ? next : item)))
       setSelectedDevice(next)
       setEditing(null)

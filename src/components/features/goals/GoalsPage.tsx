@@ -178,6 +178,7 @@ export function GoalsPage() {
   const [selectedStoreId, setSelectedStoreId] = useState(() => normalizeStoreId(storeId))
   const today = todayKey()
   const canChooseStore = accessRole === 'admin' || accessRole === 'district_manager'
+  const canSaveGoals = canChooseStore || accessRole === 'manager'
 
   const sourceQuery = useQuery({
     queryKey: ['performance-snapshot-source'],
@@ -295,7 +296,8 @@ export function GoalsPage() {
   }, [goals, isMainDashboard, metrics, snapshotScopeId])
 
   useEffect(() => {
-    if (!isLoaded || metrics.length === 0) return
+    // Only logins that may save goals keep the stored copy up to date.
+    if (!canSaveGoals || !isLoaded || metrics.length === 0) return
     metrics.forEach((metric) => {
       const existingGoal = snapshotGoalForMetric(scopedSnapshotGoals, metric.key, snapshotScopeId)
       if (existingGoal) {
@@ -319,7 +321,7 @@ export function GoalsPage() {
         dailyTarget: metric.goal,
       })
     })
-  }, [addGoal, isLoaded, metrics, scopedSnapshotGoals, scopedSnapshotSignature, snapshotScopeId, updateGoal])
+  }, [addGoal, canSaveGoals, isLoaded, metrics, scopedSnapshotGoals, scopedSnapshotSignature, snapshotScopeId, updateGoal])
 
   const sourceUpdated = sourceQuery.data?.updatedAt
     ? new Date(sourceQuery.data.updatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })

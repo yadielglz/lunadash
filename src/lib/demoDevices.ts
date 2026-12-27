@@ -1,5 +1,5 @@
 import Papa from 'papaparse'
-import { supabase } from './supabase'
+import { invokeFunction } from './supabase'
 
 export const DEMO_SHEET_ID = '1-cfg8m2h1ua_51aRYx_7k9l2HTsr7qHqNl3KH7tXx2M'
 export const DEMO_SHEET_URL = `https://docs.google.com/spreadsheets/d/${DEMO_SHEET_ID}/edit?gid=0#gid=0`
@@ -67,25 +67,9 @@ export function demoSheetToday() {
 
 export type DemoDeviceUpdate = Omit<DemoDevice, 'rowNumber'> & {
   rowNumber: number
-  accessId: string
-  accessRole: string
   storeCode: string
 }
 
 export async function updateDemoDevice(payload: DemoDeviceUpdate) {
-  const { data, error } = await supabase.functions.invoke('update-demo-sheet', { body: payload })
-  if (error) {
-    const response = (error as { context?: Response }).context
-    if (response) {
-      let serverMessage = ''
-      try {
-        const details = await response.clone().json() as { error?: string }
-        serverMessage = details.error ?? ''
-      } catch { /* Fall back to the SDK message for non-JSON responses. */ }
-      if (serverMessage) throw new Error(serverMessage)
-    }
-    throw new Error(error.message || 'Could not update the demo-device sheet.')
-  }
-  if (data?.error) throw new Error(data.error)
-  return data as { updatedRange: string }
+  return invokeFunction<{ updatedRange: string }>('update-demo-sheet', payload, 'Could not update the demo-device sheet.')
 }

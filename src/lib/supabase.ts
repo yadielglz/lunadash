@@ -11,19 +11,37 @@ import type { CommissionSnapshot } from '../store/commissionSnapshotStore'
 import { normalizeNRTrackingEntry, type NRTrackingEntry } from './nrTracking'
 import { useSyncStore } from '../store/syncStore'
 import type { AccessRole } from '../store/uiStore'
-import { fetchPerformanceData, type PerformanceRow } from './performanceSheet'
 import { setDealerOverride, setDealerOverrides } from './dealers'
 import { normalizeAccessCode, normalizeStoreId } from './storeIds'
+import { isInstalledPwa } from './pwa'
 import { normalizeStoreHours, type StoreHours } from './storeHours'
 
 export const supabase = createClient(
   'https://vzbuboclkpdthztfprgg.supabase.co',
-  'sb_publishable_NzT-BI3Yy3ahV_WNx4X-_A_bhVz4l1X'
+  'sb_publishable_NzT-BI3Yy3ahV_WNx4X-_A_bhVz4l1X',
+  {
+    auth: {
+      // The installed app stays signed in. In a browser each tab has its own
+      // sign-in, so two tabs can use different logins.
+      storage: typeof window === 'undefined' ? undefined : isInstalledPwa() ? window.localStorage : window.sessionStorage,
+      detectSessionInUrl: false,
+    },
+  },
 )
 
-const SUPABASE_FUNCTIONS_URL = 'https://vzbuboclkpdthztfprgg.supabase.co/functions/v1'
-
 export const GLOBAL_ANNOUNCEMENT_STORE_ID = 'ALL'
+
+/** Calls an Edge Function and surfaces the message it returned. */
+export async function invokeFunction<T>(name: string, body: object, fallback: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body })
+  if (error) {
+    const response = (error as { context?: unknown }).context
+    const details = response instanceof Response ? await response.clone().json().catch(() => null) as { error?: string } | null : null
+    throw new Error(details?.error || error.message || fallback)
+  }
+  if (data?.error) throw new Error(data.error)
+  return data as T
+}
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -32,13 +50,6 @@ type DbGoal = {
   target: number; current_val: number; unit: string; deadline: string
   color: string; daily_target: number; daily_log: Record<string, number>
   milestones: Goal['milestones']; created_at: string
-}
-
-export type EodSnapshotStatus = {
-  day: string
-  saved: number
-  expected: number
-  complete: boolean
 }
 
 export type EodSnapshotFunctionResult = {
@@ -253,10 +264,6 @@ export type StoreAccessCode = {
   onboarded_at: string | null
 }
 
-type DbStoreAccessCode = Omit<StoreAccessCode, 'assigned_store_ids'> & {
-  pin_hash: string
-}
-
 type SupabaseError = {
   code?: string
   message?: string
@@ -275,14 +282,6 @@ function isMissingTableError(error: unknown) {
     || text.includes('pgrst205')
     || text.includes('could not find the table')
     || text.includes('relation "public.tasks" does not exist')
-}
-
-function isMissingOnboardingColumnError(error: unknown) {
-  if (!isSupabaseError(error)) return false
-  const text = `${error.code ?? ''} ${error.message ?? ''} ${error.details ?? ''} ${error.hint ?? ''}`.toLowerCase()
-  return text.includes('onboarded_at')
-    || text.includes('column store_access_codes.onboarded_at does not exist')
-    || text.includes('could not find the')
 }
 
 function isMissingEmployeeSortColumnError(error: unknown) {
@@ -364,200 +363,106 @@ function logOptionalCommissionSnapshotsWarning(action: string, error: unknown) {
 
 // ── Access ───────────────────────────────────────────────────────────────────
 
-const ACCESS_SELECT = 'id, dealer_code, store_id, role, label, is_active, created_at, last_used_at, onboarded_at'
-const ACCESS_SELECT_LEGACY = 'id, dealer_code, store_id, role, label, is_active, created_at, last_used_at'
-const BUILT_IN_ADMIN_PIN_HASH = '4dcd556f7a07c0c12fbe1bd911c3f5b857ebb09e57f4a0ac76ceeca171f3bc49'
-const BUILT_IN_ACCESS: Record<string, Omit<StoreAccessCode, 'created_at' | 'last_used_at' | 'onboarded_at'>> = {
-  admin: {
-    id: 'built-in-admin',
-    dealer_code: 'admin',
-    store_id: 'main',
-    assigned_store_ids: ['main'],
-    role: 'admin',
-    label: 'Admin',
-    is_active: true,
-  },
-}
+export type SignInResult =
+  | { status: 'ok'; access: StoreAccessCode }
+  | { status: 'invalid' }
+  | { status: 'locked'; retry_minutes: number }
 
-function withLegacyOnboarding(row: Omit<StoreAccessCode, 'onboarded_at'>): StoreAccessCode {
-  return { ...row, onboarded_at: null }
+export type ServerSession = {
+  access_id: string | null
+  role: AccessRole
+  all_stores: boolean
+  store_ids: string[]
 }
 
 function normalizeAccessRow(row: StoreAccessCode): StoreAccessCode {
-  const dealer_code = row.dealer_code.trim().toLowerCase() === 'admin'
-    ? 'admin'
-    : normalizeAccessCode(row.dealer_code)
   return {
     ...row,
-    dealer_code,
+    dealer_code: normalizeAccessCode(row.dealer_code),
     store_id: normalizeStoreId(row.store_id),
     assigned_store_ids: (row.assigned_store_ids?.length ? row.assigned_store_ids : [row.store_id]).map(normalizeStoreId),
   }
 }
 
-async function dbGetAccessAssignments(accessIds: string[]) {
-  if (accessIds.length === 0) return new Map<string, string[]>()
-  const { data, error } = await supabase
-    .from('store_access_assignments')
-    .select('access_id, store_id')
-    .in('access_id', accessIds)
-  if (isMissingTableError(error)) return new Map<string, string[]>()
-  throwIfError(error, 'Could not load access store assignments')
-  const map = new Map<string, string[]>()
-  ;(data ?? []).forEach((row) => {
-    const accessId = String(row.access_id)
-    map.set(accessId, [...(map.get(accessId) ?? []), normalizeStoreId(String(row.store_id))])
-  })
-  return map
+/** Gives this browser an identity. It can see nothing until a PIN or an approved display is attached to it. */
+async function ensureDevice() {
+  const { data } = await supabase.auth.getSession()
+  if (data.session) return
+  const { error } = await supabase.auth.signInAnonymously()
+  if (error) {
+    throw new Error(error.status === 429
+      ? 'Too many new sign-ins from this network. Try again in a few minutes.'
+      : `Could not reach sign-in: ${error.message}`)
+  }
 }
 
-async function withAccessAssignments(rows: StoreAccessCode[]) {
-  const assignmentMap = await dbGetAccessAssignments(rows.map((row) => row.id).filter((id) => id !== 'built-in-admin'))
-  return rows.map((row) => normalizeAccessRow({
-    ...row,
-    assigned_store_ids: assignmentMap.get(row.id) ?? row.assigned_store_ids ?? [row.store_id],
-  }))
+export async function dbSignIn(login: string, pin: string): Promise<SignInResult> {
+  await ensureDevice()
+  const { data, error } = await supabase.rpc('luna_sign_in', { p_login: normalizeAccessCode(login), p_pin: pin })
+  throwIfError(error, 'Could not sign in')
+  const result = data as SignInResult
+  return result.status === 'ok' ? { ...result, access: normalizeAccessRow(result.access) } : result
 }
 
-export async function dbAuthenticateAccess(dealerCode: string, pinHash: string): Promise<StoreAccessCode | null> {
-  const normalizedDealerCode = dealerCode.trim().toLowerCase() === 'admin'
-    ? 'admin'
-    : normalizeAccessCode(dealerCode)
-  const builtInAccess = BUILT_IN_ACCESS[normalizedDealerCode] ?? BUILT_IN_ACCESS[normalizedDealerCode.toLowerCase()]
-  if (builtInAccess && pinHash === BUILT_IN_ADMIN_PIN_HASH) {
-    const now = new Date().toISOString()
-    return {
-      ...builtInAccess,
-      dealer_code: normalizedDealerCode,
-      created_at: now,
-      last_used_at: now,
-      onboarded_at: now,
-    }
-  }
+export async function dbSignOut() {
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return
+  const { error } = await supabase.rpc('luna_sign_out')
+  throwIfError(error, 'Could not sign out')
+}
 
-  let { data, error } = await supabase
-    .from('store_access_codes')
-    .select(ACCESS_SELECT)
-    .eq('dealer_code', normalizedDealerCode)
-    .eq('pin_hash', pinHash)
-    .eq('is_active', true)
-    .maybeSingle()
-  if (error && isMissingOnboardingColumnError(error)) {
-    const legacy = await supabase
-      .from('store_access_codes')
-      .select(ACCESS_SELECT_LEGACY)
-      .eq('dealer_code', normalizedDealerCode)
-      .eq('pin_hash', pinHash)
-      .eq('is_active', true)
-      .maybeSingle()
-    data = legacy.data ? withLegacyOnboarding(legacy.data as Omit<StoreAccessCode, 'onboarded_at'>) : null
-    error = legacy.error
-  }
-  throwIfError(error, 'Could not validate access')
-  if (!data) return null
+/** What the server says this browser may do, or null when it is signed out. */
+export async function dbGetSession(): Promise<ServerSession | null> {
+  const { data: auth } = await supabase.auth.getSession()
+  if (!auth.session) return null
+  const { data, error } = await supabase.rpc('luna_session')
+  throwIfError(error, 'Could not check your sign-in')
+  return data as ServerSession | null
+}
 
-  await supabase
-    .from('store_access_codes')
-    .update({ last_used_at: new Date().toISOString() })
-    .eq('id', (data as StoreAccessCode).id)
-
-  return (await withAccessAssignments([data as StoreAccessCode]))[0]
+export async function dbConfirmPin(pin: string): Promise<{ status: 'ok' | 'invalid' | 'locked' | 'signed_out'; retry_minutes?: number }> {
+  const { data, error } = await supabase.rpc('luna_confirm_pin', { p_pin: pin })
+  throwIfError(error, 'Could not check your PIN')
+  return data
 }
 
 export async function dbGetAccessCodes(): Promise<StoreAccessCode[]> {
-  let { data, error } = await supabase
-    .from('store_access_codes')
-    .select(ACCESS_SELECT)
-    .order('created_at', { ascending: false })
-  if (error && isMissingOnboardingColumnError(error)) {
-    const legacy = await supabase
-      .from('store_access_codes')
-      .select(ACCESS_SELECT_LEGACY)
-      .order('created_at', { ascending: false })
-    data = (legacy.data ?? []).map((row) => withLegacyOnboarding(row as Omit<StoreAccessCode, 'onboarded_at'>))
-    error = legacy.error
-  }
-  throwIfError(error, 'Could not load access codes')
-  return withAccessAssignments((data ?? []) as StoreAccessCode[])
+  const { data, error } = await supabase.rpc('luna_access_list')
+  throwIfError(error, 'Could not load logins')
+  return ((data ?? []) as StoreAccessCode[]).map(normalizeAccessRow)
 }
 
-export async function dbCreateAccessCode(code: {
-  dealer_code: string
-  store_id: string
-  pin_hash: string
-  role: AccessRole
-  label: string
-  assigned_store_ids?: string[]
-}) {
-  const dealerCode = code.dealer_code.trim().toLowerCase() === 'admin'
-    ? 'admin'
-    : normalizeAccessCode(code.dealer_code)
-  const accessCodeRow: Partial<DbStoreAccessCode> = {
-    dealer_code: dealerCode,
-    store_id: normalizeStoreId(code.store_id),
-    pin_hash: code.pin_hash,
-    role: code.role,
-    label: code.label,
-    is_active: true,
-  }
-  const { data, error } = await supabase.from('store_access_codes').insert(accessCodeRow).select('id').single()
-  throwIfError(error, 'Could not create access code')
-
-  if (data?.id) await dbSetAccessAssignments(String(data.id), code.assigned_store_ids?.length ? code.assigned_store_ids : [code.store_id])
+export type AccessCodePatch = Partial<Pick<StoreAccessCode, 'dealer_code' | 'label' | 'role' | 'store_id' | 'is_active' | 'assigned_store_ids'>> & {
+  pin?: string
+  reset_onboarding?: boolean
 }
 
-export async function dbUpdateAccessCode(id: string, patch: Partial<Pick<StoreAccessCode, 'dealer_code' | 'label' | 'role' | 'store_id' | 'is_active'> & { pin_hash: string }>) {
-  const normalizedPatch = {
-    ...patch,
-    ...(patch.dealer_code !== undefined ? {
-      dealer_code: patch.dealer_code.trim().toLowerCase() === 'admin' ? 'admin' : normalizeAccessCode(patch.dealer_code),
-    } : {}),
-    ...(patch.store_id !== undefined ? { store_id: normalizeStoreId(patch.store_id) } : {}),
-  }
-  const { error } = await supabase.from('store_access_codes').update(normalizedPatch).eq('id', id)
-  throwIfError(error, 'Could not update access code')
-}
-
-export async function dbSetAccessAssignments(accessId: string, storeIds: string[]) {
-  if (accessId === 'built-in-admin') return
-  const normalized = Array.from(new Set(storeIds.map(normalizeStoreId).filter(Boolean)))
-  const del = await supabase.from('store_access_assignments').delete().eq('access_id', accessId)
-  if (isMissingTableError(del.error)) return
-  throwIfError(del.error, 'Could not clear access store assignments')
-  if (normalized.length === 0) return
-  const { error } = await supabase.from('store_access_assignments').insert(
-    normalized.map((storeId) => ({ access_id: accessId, store_id: storeId }))
-  )
-  throwIfError(error, 'Could not save access store assignments')
+/** Pass null to add a login. The server decides what the signed-in person may change. */
+export async function dbSaveAccessCode(id: string | null, patch: AccessCodePatch) {
+  const { error } = await supabase.rpc('luna_access_save', {
+    p_id: id,
+    p_patch: {
+      ...patch,
+      ...(patch.dealer_code !== undefined ? { dealer_code: normalizeAccessCode(patch.dealer_code) } : {}),
+      ...(patch.store_id !== undefined ? { store_id: normalizeStoreId(patch.store_id) } : {}),
+      ...(patch.assigned_store_ids ? { assigned_store_ids: patch.assigned_store_ids.map(normalizeStoreId).filter(Boolean) } : {}),
+    },
+  })
+  throwIfError(error, 'Could not save login')
 }
 
 export async function dbDeleteAccessCode(id: string) {
-  const { error } = await supabase.from('store_access_codes').delete().eq('id', id)
-  throwIfError(error, 'Could not delete access code')
+  const { error } = await supabase.rpc('luna_access_delete', { p_id: id })
+  throwIfError(error, 'Could not delete login')
 }
 
-export async function dbMarkAccessOnboarded(id: string) {
-  const { error } = await supabase
-    .from('store_access_codes')
-    .update({ onboarded_at: new Date().toISOString() })
-    .eq('id', id)
-  if (error && isMissingOnboardingColumnError(error)) return false
+export async function dbMarkAccessOnboarded() {
+  const { error } = await supabase.rpc('luna_complete_onboarding')
   throwIfError(error, 'Could not complete onboarding')
-  return true
-}
-
-export async function dbResetAccessOnboarding(id: string) {
-  const { error } = await supabase
-    .from('store_access_codes')
-    .update({ onboarded_at: null })
-    .eq('id', id)
-  if (error && isMissingOnboardingColumnError(error)) return false
-  throwIfError(error, 'Could not reset onboarding')
-  return true
 }
 
 export async function dbCheckSchemaHealth() {
-  const tables = ['employees', 'employee_schedule_preferences', 'employee_sales', 'shifts', 'schedule_exceptions', 'schedule_blocks', 'schedule_templates', 'goals', 'announcements', 'app_settings', 'tasks', 'commission_snapshots', 'store_access_codes', 'kiosk_enrollments']
+  const tables = ['employees', 'employee_schedule_preferences', 'employee_sales', 'shifts', 'schedule_exceptions', 'schedule_blocks', 'schedule_templates', 'goals', 'announcements', 'app_settings', 'tasks', 'commission_snapshots']
   const results = await Promise.all(tables.map(async (table) => {
     const { error } = await supabase.from(table).select('*', { head: true, count: 'exact' })
     return {
@@ -1337,165 +1242,10 @@ export async function dbDeleteGoal(id: string) {
 
 const SNAPSHOT_CATEGORY = 'Performance Snapshot'
 const SNAPSHOT_PREFIX = 'source-snapshot:'
-const SNAPSHOT_METRICS: Array<{
-  key: keyof Pick<PerformanceRow, 'netRevenue' | 'accessoryRevenue' | 'totalPp' | 'traffic' | 'vl' | 'bts' | 'hsi' | 'visa'>
-  title: string
-  unit: string
-  color: string
-  goal: (row: PerformanceRow) => number
-}> = [
-  { key: 'netRevenue', title: 'Net Revenue', unit: '$', color: '#16c60c', goal: (row) => row.netRevenueGoal },
-  { key: 'accessoryRevenue', title: 'Accessories', unit: '$', color: '#00b7c3', goal: (row) => row.accessoryGoal },
-  { key: 'totalPp', title: 'Total PP', unit: '', color: '#7c5ff5', goal: (row) => row.dortGoal },
-  { key: 'traffic', title: 'Traffic', unit: '', color: '#f7b731', goal: () => 0 },
-  { key: 'vl', title: 'Voice Lines', unit: '', color: '#0f7ad8', goal: (row) => row.dortGoal * 0.5 },
-  { key: 'bts', title: 'BTS', unit: '', color: '#f7630c', goal: (row) => row.dortGoal * 0.4 },
-  { key: 'hsi', title: 'HSI', unit: '', color: '#e3008c', goal: (row) => row.dortGoal * 0.1 },
-  { key: 'visa', title: 'VISA', unit: '', color: '#e74856', goal: () => 0 },
-]
 
-function todayKey() {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date())
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? ''
-  return `${value('year')}-${value('month')}-${value('day')}`
-}
-
-function snapshotDescription(metricKey: string) {
-  return `${SNAPSHOT_PREFIX}${metricKey}`
-}
-
-function metricKeyFromSnapshotGoal(goal: Pick<Goal, 'description'>) {
-  return goal.description.startsWith(SNAPSHOT_PREFIX)
-    ? goal.description.slice(SNAPSHOT_PREFIX.length)
-    : ''
-}
-
-function validSnapshotStoreId(storeId: string) {
-  return storeId === 'main' || /^[A-Z0-9]{4}$/.test(storeId)
-}
-
-export async function dbGetEodSnapshotStatus(day = todayKey()): Promise<EodSnapshotStatus> {
-  const source = await fetchPerformanceData()
-  const expectedStores = new Set([
-    ...(source.total ? ['main'] : []),
-    ...source.rows.map((row) => normalizeStoreId(row.storeCode)),
-  ])
-  const expectedMetrics = new Set(SNAPSHOT_METRICS.map((metric) => metric.key))
-  const expected = expectedStores.size * expectedMetrics.size
-
-  const { data, error } = await supabase
-    .from('goals')
-    .select('store_id,description,daily_log')
-    .eq('category', SNAPSHOT_CATEGORY)
-  throwIfError(error, 'Could not verify EOD snapshot status')
-
-  const savedKeys = new Set<string>()
-  for (const row of (data ?? []) as Pick<DbGoal, 'store_id' | 'description' | 'daily_log'>[]) {
-    const storeId = normalizeStoreId(row.store_id)
-    const metricKey = row.description.startsWith(SNAPSHOT_PREFIX)
-      ? row.description.slice(SNAPSHOT_PREFIX.length)
-      : ''
-
-    if (!validSnapshotStoreId(storeId)) continue
-    if (!expectedStores.has(storeId)) continue
-    if (!expectedMetrics.has(metricKey as (typeof SNAPSHOT_METRICS)[number]['key'])) continue
-    if (!Object.prototype.hasOwnProperty.call(row.daily_log ?? {}, day)) continue
-
-    savedKeys.add(`${storeId}:${metricKey}`)
-  }
-
-  return {
-    day,
-    saved: savedKeys.size,
-    expected,
-    complete: expected > 0 && savedKeys.size >= expected,
-  }
-}
-
-export async function dbTriggerSupabaseEodSnapshot(force = true): Promise<EodSnapshotFunctionResult> {
-  const url = new URL(`${SUPABASE_FUNCTIONS_URL}/snapshot-eod`)
-  if (force) url.searchParams.set('force', 'true')
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ force }),
-  })
-  const result = await res.json().catch(() => ({})) as Partial<EodSnapshotFunctionResult> & { error?: string }
-
-  if (!res.ok || result.error) {
-    throw new Error(result.error || `Supabase EOD snapshot failed with HTTP ${res.status}`)
-  }
-
-  return {
-    message: result.message ?? 'Supabase EOD snapshot finished',
-    updated: result.updated,
-    forced: result.forced,
-    skipped: result.skipped,
-  }
-}
-
-export async function dbForceEodSnapshot(): Promise<{ message: string; updated: number; forced?: boolean }> {
-  const snapshotDay = todayKey()
-  const source = await fetchPerformanceData()
-  const targets = [
-    ...(source.total ? [{ storeId: 'main', row: source.total }] : []),
-    ...source.rows.map((row) => ({ storeId: normalizeStoreId(row.storeCode), row })),
-  ]
-  if (!source.total || source.rows.length === 0 || targets.some(({ storeId }) => !validSnapshotStoreId(storeId))) {
-    throw new Error('Performance Source did not contain a complete, valid store set. EOD snapshot was not saved.')
-  }
-  const { data: existingRows, error: existingError } = await supabase
-    .from('goals')
-    .select('*')
-    .eq('category', SNAPSHOT_CATEGORY)
-  throwIfError(existingError, 'Could not load existing snapshots')
-
-  const existingGoals = ((existingRows ?? []) as DbGoal[]).map(dbToGoal)
-  const rows = targets.flatMap(({ storeId, row }) => (
-    SNAPSHOT_METRICS.map((metric) => {
-      const existing = existingGoals.find((goal) => (
-        normalizeStoreId(goal.storeId ?? '') === normalizeStoreId(storeId)
-        && metricKeyFromSnapshotGoal(goal) === metric.key
-      ))
-      const liveValue = Number(row[metric.key]) || 0
-      const dailyLog = { ...(existing?.dailyLog ?? {}), [snapshotDay]: Math.max(0, liveValue) }
-
-      return {
-        id: existing?.id ?? crypto.randomUUID(),
-        store_id: normalizeStoreId(storeId),
-        title: metric.title,
-        description: snapshotDescription(metric.key),
-        category: SNAPSHOT_CATEGORY,
-        target: 0,
-        current_val: liveValue,
-        unit: metric.unit,
-        deadline: new Date().toISOString(),
-        color: metric.color,
-        daily_target: metric.goal(row),
-        daily_log: dailyLog,
-        milestones: existing?.milestones ?? [],
-      }
-    })
-  ))
-
-  if (rows.length !== targets.length * SNAPSHOT_METRICS.length) {
-    throw new Error('EOD snapshot row count did not match the validated source data.')
-  }
-
-  const { error } = await supabase.from('goals').upsert(rows)
-  throwIfError(error, 'Could not save EOD snapshot')
-
-  return {
-    message: `Successfully saved EOD snapshots for ${snapshotDay}`,
-    updated: rows.length,
-    forced: true,
-  }
+/** Saves today's numbers for every store. Runs on the server, which checks for manager access. */
+export async function dbForceEodSnapshot(): Promise<EodSnapshotFunctionResult> {
+  return invokeFunction<EodSnapshotFunctionResult>('snapshot-eod', { force: true }, 'Could not save the end-of-day snapshot')
 }
 
 // ── Announcements ─────────────────────────────────────────────────────────────
@@ -1635,7 +1385,6 @@ export type KioskRemoteCommand = 'refresh' | 'update'
 export type KioskEnrollment = {
   id: string
   pairing_code: string
-  device_token: string
   status: KioskEnrollmentStatus
   store_id: string | null
   display_name: string | null
@@ -1648,6 +1397,9 @@ export type KioskEnrollment = {
   command_issued_at: string | null
   command_ack_at: string | null
 }
+
+/** What a display knows about itself. The token never reaches the admin screens. */
+export type PairingDisplay = KioskEnrollment & { device_token: string }
 
 type DbKioskEnrollmentPatch = Partial<{
   status: KioskEnrollmentStatus
@@ -1669,61 +1421,33 @@ function kioskEnrollmentFromDb(row: KioskEnrollment): KioskEnrollment {
   }
 }
 
-function pairingCode() {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-  let code = ''
-  for (let i = 0; i < 6; i += 1) {
-    code += alphabet[Math.floor(Math.random() * alphabet.length)]
-  }
-  return `${code.slice(0, 3)}-${code.slice(3)}`
+export async function dbCreateKioskEnrollment(deviceLabel = 'Browser display'): Promise<PairingDisplay> {
+  await ensureDevice()
+  const { data, error } = await supabase.rpc('luna_kiosk_start', { p_label: deviceLabel, p_user_agent: navigator.userAgent })
+  throwIfError(error, 'Could not start display pairing')
+  return kioskEnrollmentFromDb(data as PairingDisplay) as PairingDisplay
 }
 
-export async function dbCreateKioskEnrollment(deviceLabel = 'Browser display'): Promise<KioskEnrollment> {
-  const row = {
-    id: crypto.randomUUID(),
-    pairing_code: pairingCode(),
-    device_token: crypto.randomUUID(),
-    status: 'pending' satisfies KioskEnrollmentStatus,
-    store_id: null,
-    display_name: null,
-    device_label: deviceLabel,
-    user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
-  }
-  const { data, error } = await supabase
-    .from('kiosk_enrollments')
-    .insert(row)
-    .select('*')
-    .single()
-  throwIfError(error, 'Could not start kiosk enrollment')
-  return kioskEnrollmentFromDb(data as KioskEnrollment)
+/** Checks in with the server. An approved display gets access to its store here. */
+export async function dbCheckKiosk(deviceToken: string): Promise<PairingDisplay | null> {
+  await ensureDevice()
+  const { data, error } = await supabase.rpc('luna_kiosk_check', { p_token: deviceToken })
+  throwIfError(error, 'Could not check this display')
+  return data ? kioskEnrollmentFromDb(data as PairingDisplay) as PairingDisplay : null
 }
 
-export async function dbGetKioskEnrollmentByToken(deviceToken: string): Promise<KioskEnrollment | null> {
-  const { data, error } = await supabase
-    .from('kiosk_enrollments')
-    .select('*')
-    .eq('device_token', deviceToken)
-    .maybeSingle()
-  throwIfError(error, 'Could not load kiosk enrollment')
-  return data ? kioskEnrollmentFromDb(data as KioskEnrollment) : null
-}
-
-export async function dbTouchKioskEnrollment(deviceToken: string) {
-  const { error } = await supabase
-    .from('kiosk_enrollments')
-    .update({ last_seen_at: new Date().toISOString() })
-    .eq('device_token', deviceToken)
-  throwIfError(error, 'Could not update kiosk heartbeat')
+export async function dbAckKioskCommand(deviceToken: string) {
+  const { error } = await supabase.rpc('luna_kiosk_ack', { p_token: deviceToken })
+  throwIfError(error, 'Could not confirm the display command')
 }
 
 export async function dbGetKioskEnrollments(): Promise<KioskEnrollment[]> {
   const { data, error } = await supabase
     .from('kiosk_enrollments')
-    .select('*')
+    .select('id, pairing_code, status, store_id, display_name, device_label, user_agent, created_at, approved_at, last_seen_at, command, command_issued_at, command_ack_at')
     .order('created_at', { ascending: false })
     .limit(30)
-  if (isMissingTableError(error)) return []
-  throwIfError(error, 'Could not load kiosk enrollments')
+  throwIfError(error, 'Could not load displays')
   return ((data ?? []) as KioskEnrollment[]).map(kioskEnrollmentFromDb)
 }
 

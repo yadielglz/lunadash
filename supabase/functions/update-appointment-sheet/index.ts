@@ -1,11 +1,10 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { STAFF_ROLES, requireSession } from '../_shared/session.ts'
 
 const DEFAULT_SPREADSHEET_ID = '1-mdm8o2I96dXSdsp_IZT2CTBvR29JDdiI3wRfJaEjUw'
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
-const ALLOWED_ROLES = new Set(['admin', 'district_manager', 'manager', 'employee'])
 const STORE_SHEETS: Record<string, string> = {
   '892E': 'Lakeside',
   '697D': 'Poinciana',
@@ -21,8 +20,6 @@ const STORE_SHEETS: Record<string, string> = {
 }
 
 type UpdatePayload = {
-  accessId?: string
-  accessRole?: string
   storeCode?: string
   week?: string
   employeeName?: string
@@ -169,42 +166,20 @@ function targetRowNumber(values: string[][], payload: UpdatePayload, week: strin
   return rowNumber
 }
 
-async function validateAccess(payload: UpdatePayload) {
-  if (!ALLOWED_ROLES.has(payload.accessRole ?? '')) {
-    throw new Error('Appointment updates require an active store access session.')
-  }
-
-  if (payload.accessId === 'built-in-admin' && payload.accessRole === 'admin') return
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!supabaseUrl || !supabaseKey) throw new Error('Missing Supabase service environment variables.')
-
-  const supabase = createClient(supabaseUrl, supabaseKey)
-  const { data, error } = await supabase
-    .from('store_access_codes')
-    .select('id, role, is_active')
-    .eq('id', payload.accessId)
-    .maybeSingle()
-  if (error) throw new Error(error.message)
-  if (!data?.is_active || !ALLOWED_ROLES.has(data.role)) {
-    throw new Error('Appointment updates require an active store login.')
-  }
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
 
   try {
     const payload = await req.json() as UpdatePayload
-    await validateAccess(payload)
 
     const storeCode = normalizeStoreId(payload.storeCode ?? '')
     const sheetTitle = STORE_SHEETS[storeCode]
     if (!storeCode || storeCode === 'main' || !sheetTitle) {
       throw new Error(`Store ${storeCode || 'unknown'} is not mapped to an appointment sheet tab.`)
     }
+
+    await requireSession(req, STAFF_ROLES, storeCode)
 
     const week = assertWeek(payload.week)
     const employeeName = cleanText(payload.employeeName, 80)

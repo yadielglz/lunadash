@@ -1,4 +1,4 @@
-import { supabase } from './supabase'
+import { invokeFunction } from './supabase'
 
 const APPOINTMENT_SHEET_ID = '1-mdm8o2I96dXSdsp_IZT2CTBvR29JDdiI3wRfJaEjUw'
 
@@ -63,8 +63,6 @@ export type AppointmentTrackerData = {
 }
 
 export type AppointmentSheetUpdate = {
-  accessId: string
-  accessRole: string
   storeCode: string
   week: AppointmentBucket
   employeeName: string
@@ -146,23 +144,9 @@ export function appointmentFilledRows(data: AppointmentTrackerData | null, week:
 }
 
 export async function updateAppointmentSheet(payload: AppointmentSheetUpdate) {
-  const { data, error } = await supabase.functions.invoke('update-appointment-sheet', {
-    body: payload,
-  })
-
-  if (error) {
-    const context = 'context' in error ? error.context : null
-    if (context instanceof Response) {
-      try {
-        const body = await context.clone().json()
-        if (body?.error) throw new Error(body.error)
-      } catch (bodyError) {
-        if (bodyError instanceof Error && bodyError.message) throw bodyError
-      }
-    }
-    throw new Error(error.message || 'Could not update appointment sheet')
-  }
-  if (data?.error) throw new Error(data.error)
-
-  return data as { message: string; storeCode: string; sheetTitle: string; updatedRange?: string }
+  return invokeFunction<{ message: string; storeCode: string; sheetTitle: string; updatedRange?: string }>(
+    'update-appointment-sheet',
+    payload,
+    'Could not update appointment sheet',
+  )
 }

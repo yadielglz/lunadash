@@ -3,18 +3,14 @@ import { KeyRound, Plus, Check, Edit2, Power, Trash2, ChevronDown } from 'lucide
 import { accessRoleLabel, useUiStore, AccessRole } from '../../../store/uiStore'
 import {
   dbGetAccessCodes,
-  dbCreateAccessCode,
-  dbUpdateAccessCode,
+  dbSaveAccessCode,
   dbDeleteAccessCode,
-  dbResetAccessOnboarding,
-  dbSetAccessAssignments,
   dbGetStores,
   type StoreAccessCode,
   type StoreSummary,
 } from '../../../lib/supabase'
 import { Input, Select } from '../../ui/Input'
 import { Button } from '../../ui/Button'
-import { hashPin } from '../../../store/lockStore'
 import { normalizeAccessCode, normalizeStoreId } from '../../../lib/storeIds'
 import { Section } from './SettingsLayout'
 
@@ -49,7 +45,7 @@ export function AccessSection() {
       && (accessRole !== 'manager' || code.role === 'manager' || code.role === 'employee' || code.role === 'display')
     ))
 
-  const isValidLoginCode = (value: string) => /^[A-Z0-9_-]{2,20}$/i.test(value.trim()) || value.trim().toLowerCase() === 'admin'
+  const isValidLoginCode = (value: string) => /^[A-Z0-9_-]{2,20}$/i.test(value.trim())
 
   const loadCodes = async () => {
     setLoading(true)
@@ -85,12 +81,12 @@ export function AccessSection() {
   }
 
   const createCode = async () => {
-    const cleanDealer = dealer.trim().toLowerCase() === 'admin' ? 'admin' : normalizeAccessCode(dealer)
+    const cleanDealer = normalizeAccessCode(dealer)
     const cleanPin = pin.trim()
     const cleanAssignments = Array.from(new Set((canCreateAccess ? assignedStoreIds : [storeId]).map(normalizeStoreId).filter(Boolean)))
     const targetStore = accessRole === 'admin' ? normalizeStoreId(newStoreId || cleanAssignments[0] || '') : normalizeStoreId(storeId)
     if (!isValidLoginCode(cleanDealer)) {
-      setError('Login must be a store ID or admin code.')
+      setError('Login must be 2 to 20 letters or numbers.')
       return
     }
     if (!/^\d{4}$/.test(cleanPin)) {
@@ -109,10 +105,10 @@ export function AccessSection() {
     setLoading(true)
     setError('')
     try {
-      await dbCreateAccessCode({
+      await dbSaveAccessCode(null, {
         dealer_code: cleanDealer,
         store_id: targetStore,
-        pin_hash: await hashPin(cleanPin),
+        pin: cleanPin,
         role,
         label: label.trim() || `${accessRoleLabel(role)} access`,
         assigned_store_ids: cleanAssignments,
@@ -133,7 +129,7 @@ export function AccessSection() {
     setLoading(true)
     setError('')
     try {
-      await dbUpdateAccessCode(code.id, { is_active: !code.is_active })
+      await dbSaveAccessCode(code.id, { is_active: !code.is_active })
       await loadCodes()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update access code')
@@ -143,10 +139,6 @@ export function AccessSection() {
   }
 
   const deleteCode = async (code: StoreAccessCode) => {
-    if (code.id === 'built-in-admin') {
-      setError('Built-in access cannot be deleted here.')
-      return
-    }
     if (accessRole !== 'admin' && normalizeStoreId(code.store_id) !== normalizeStoreId(storeId)) {
       setError('Managers can only delete access for their current store.')
       return
@@ -169,10 +161,7 @@ export function AccessSection() {
     setLoading(true)
     setError('')
     try {
-      const saved = await dbResetAccessOnboarding(code.id)
-      if (!saved) {
-        setError('Run the latest schema.sql to enable first-login onboarding sync.')
-      }
+      await dbSaveAccessCode(code.id, { reset_onboarding: true })
       await loadCodes()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not reset onboarding')
@@ -203,11 +192,11 @@ export function AccessSection() {
   }
 
   const saveEditCode = async (code: StoreAccessCode) => {
-    const cleanDealer = editDealer.trim().toLowerCase() === 'admin' ? 'admin' : normalizeAccessCode(editDealer)
+    const cleanDealer = normalizeAccessCode(editDealer)
     const cleanAssignments = Array.from(new Set(editAssignedStoreIds.map(normalizeStoreId).filter(Boolean)))
     const targetStore = accessRole === 'admin' ? normalizeStoreId(editStoreId || cleanAssignments[0] || '') : normalizeStoreId(storeId)
     if (!isValidLoginCode(cleanDealer)) {
-      setError('Login must be a store ID or admin code.')
+      setError('Login must be 2 to 20 letters or numbers.')
       return
     }
     if (!editLabel.trim()) {
@@ -234,7 +223,7 @@ export function AccessSection() {
     setLoading(true)
     setError('')
     try {
-      await dbUpdateAccessCode(code.id, {
+      await dbSaveAccessCode(code.id, {
         ...(accessRole === 'admin' ? { dealer_code: cleanDealer } : {}),
         label: editLabel.trim(),
         store_id: targetStore,
@@ -243,9 +232,9 @@ export function AccessSection() {
           : accessRole === 'district_manager'
             ? (editRole === 'admin' || editRole === 'district_manager') ? 'manager' : editRole
             : code.role,
-        ...(editPin ? { pin_hash: await hashPin(editPin.trim()) } : {}),
+        ...(editPin ? { pin: editPin.trim() } : {}),
+        ...(canAdministerAccess ? { assigned_store_ids: cleanAssignments } : {}),
       })
-      if (canAdministerAccess) await dbSetAccessAssignments(code.id, cleanAssignments)
       cancelEditCode()
       await loadCodes()
     } catch (err) {
@@ -291,7 +280,7 @@ export function AccessSection() {
             {createOpen && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  <Input label="Login / Store ID" autoCapitalize="characters" maxLength={20} value={dealer} onChange={(e) => setDealer(normalizeAccessCode(e.target.value))} placeholder="693D or admin" />
+                  <Input label="Login / Store ID" autoCapitalize="characters" maxLength={20} value={dealer} onChange={(e) => setDealer(normalizeAccessCode(e.target.value))} placeholder="693D" />
                   <Input label="PIN" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="4 digits" />
                   <Input label="Store ID / SAP" value={accessRole === 'admin' ? newStoreId : storeId} onChange={(e) => setNewStoreId(normalizeStoreId(e.target.value))} disabled={accessRole !== 'admin'} placeholder="697D or main" />
                   <Select label="Role" value={role} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRole(e.target.value as AccessRole)}>
@@ -344,7 +333,7 @@ export function AccessSection() {
                 {isEditing ? (
                   <div className="space-y-3">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                      <Input label="Login / Username" autoCapitalize="characters" maxLength={20} value={accessRole === 'admin' ? editDealer : code.dealer_code} onChange={(e) => setEditDealer(normalizeAccessCode(e.target.value))} disabled={accessRole !== 'admin'} placeholder="693D or admin" />
+                      <Input label="Login / Username" autoCapitalize="characters" maxLength={20} value={accessRole === 'admin' ? editDealer : code.dealer_code} onChange={(e) => setEditDealer(normalizeAccessCode(e.target.value))} disabled={accessRole !== 'admin'} placeholder="693D" />
                       <Input label="Name" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="User name" />
                       <Input label="Store ID / SAP" value={accessRole === 'admin' ? editStoreId : storeId} onChange={(e) => setEditStoreId(normalizeStoreId(e.target.value))} disabled={accessRole !== 'admin'} placeholder="697D or main" />
                       <Select label="Role" value={editRole} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEditRole(e.target.value as AccessRole)} disabled={!canAdministerAccess}>

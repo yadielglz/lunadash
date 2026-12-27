@@ -5,9 +5,7 @@ const { invoke } = vi.hoisted(() => ({
 }))
 
 vi.mock('./supabase', () => ({
-  supabase: {
-    functions: { invoke },
-  },
+  invokeFunction: invoke,
 }))
 
 import { updatePerformanceSheet } from './performanceUpdate'
@@ -15,47 +13,32 @@ import { updatePerformanceSheet } from './performanceUpdate'
 describe('updatePerformanceSheet', () => {
   beforeEach(() => {
     invoke.mockReset()
-    invoke.mockResolvedValue({
-      data: { message: 'Updated', storeCode: '1234' },
-      error: null,
-    })
+    invoke.mockResolvedValue({ message: 'Updated', storeCode: '1234' })
   })
 
   it('sends grouped tracker updates as top-level function fields', async () => {
     await updatePerformanceSheet({
-      accessId: 'access-id',
-      accessRole: 'manager',
       storeCode: '1234',
       updates: { traffic: 16 },
     })
 
     expect(invoke).toHaveBeenCalledWith('update-performance-sheet', {
-      body: {
-        accessId: 'access-id',
-        accessRole: 'manager',
-        storeCode: '1234',
-        traffic: 16,
-      },
-    })
+      storeCode: '1234',
+      traffic: 16,
+    }, expect.any(String))
   })
 
   it('keeps explicit top-level values when both payload styles are supplied', async () => {
     await updatePerformanceSheet({
-      accessId: 'access-id',
-      accessRole: 'manager',
       storeCode: '1234',
       traffic: 17,
       updates: { traffic: 16, vl: 2 },
     })
 
     expect(invoke).toHaveBeenCalledWith('update-performance-sheet', {
-      body: {
-        accessId: 'access-id',
-        accessRole: 'manager',
-        storeCode: '1234',
-        traffic: 17,
-        vl: 2,
-      },
-    })
+      storeCode: '1234',
+      traffic: 17,
+      vl: 2,
+    }, expect.any(String))
   })
 })

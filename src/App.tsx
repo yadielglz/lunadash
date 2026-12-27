@@ -8,13 +8,12 @@ import { DashboardLoader } from './components/ui/DashboardLoader'
 import { useUiStore } from './store/uiStore'
 import { isAnnouncementActive, useDisplayStore } from './store/displayStore'
 import { useTheme } from './hooks/useTheme'
-import { useEodSnapshotScheduler } from './hooks/useEodSnapshotScheduler'
+import { useServerSession } from './hooks/useServerSession'
 import { useControllerInput } from './hooks/useControllerInput'
 import { canAccessTab, defaultTabForRole } from './lib/accessControl'
-import { hashPin, useLockStore } from './store/lockStore'
-import { dbGetKioskEnrollmentByToken, dbTouchKioskEnrollment, dbUpdateKioskEnrollment } from './lib/supabase'
+import { KIOSK_ENROLLMENT_KEY } from './lib/kiosk'
+import { dbAckKioskCommand, dbCheckKiosk } from './lib/supabase'
 
-const KIOSK_ENROLLMENT_KEY = 'luna-kiosk-enrollment-token'
 const TodayDashboard = lazy(() => import('./components/features/home/TodayDashboard').then((m) => ({ default: m.TodayDashboard })))
 const DevicesPage = lazy(() => import('./components/features/devices/DevicesPage').then((m) => ({ default: m.DevicesPage })))
 const ProtectPage = lazy(() => import('./components/features/protect/ProtectPage').then((m) => ({ default: m.ProtectPage })))
@@ -27,6 +26,8 @@ const GoalsPage = lazy(() => import('./components/features/goals/GoalsPage').the
 const CommissionSnapshotPage = lazy(() => import('./components/features/commission/CommissionSnapshotPage').then((m) => ({ default: m.CommissionSnapshotPage })))
 const ReportsPage = lazy(() => import('./components/features/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
 const PerformanceUpdatePage = lazy(() => import('./components/features/performance/PerformanceUpdatePage').then((m) => ({ default: m.PerformanceUpdatePage })))
+const VoicePlanCalculatorPage = lazy(() => import('./components/features/mrc/VoicePlanCalculatorPage').then((m) => ({ default: m.VoicePlanCalculatorPage })))
+const NRTrackingPage = lazy(() => import('./components/features/nr/NRTrackingPage').then((m) => ({ default: m.NRTrackingPage })))
 const DisplayPage = lazy(() => import('./components/features/screendisplay/DisplayPage').then((m) => ({ default: m.DisplayPage })))
 const SettingsPage = lazy(() => import('./components/features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
 
@@ -131,16 +132,10 @@ export default function App() {
   const sessionExpiresAt = useUiStore((s) => s.sessionExpiresAt)
   const clearStoreSession = useUiStore((s) => s.clearStoreSession)
   const extendStoreSession = useUiStore((s) => s.extendStoreSession)
-  const pinHash = useLockStore((s) => s.pinHash)
+  const sessionReady = useServerSession()
   const [protectUnlocked, setProtectUnlocked] = useState(false)
   useTheme()
   useControllerInput()
-  useEodSnapshotScheduler(Boolean(storeId))
-
-  useEffect(() => {
-    const { pinHash: savedPin, setPinHash } = useLockStore.getState()
-    if (!savedPin) void hashPin('6974').then(setPinHash)
-  }, [])
 
   useEffect(() => {
     if (activeTab !== 'protect') setProtectUnlocked(false)
@@ -172,8 +167,7 @@ export default function App() {
     let cancelled = false
     const pollKioskRemote = async () => {
       try {
-        await dbTouchKioskEnrollment(token)
-        const enrollment = await dbGetKioskEnrollmentByToken(token)
+        const enrollment = await dbCheckKiosk(token)
         if (cancelled) return
         if (!enrollment || enrollment.status !== 'approved') {
           window.localStorage.removeItem(KIOSK_ENROLLMENT_KEY)
@@ -197,7 +191,7 @@ export default function App() {
           && enrollment.command_ack_at !== enrollment.command_issued_at
         if (!hasPendingCommand) return
 
-        await dbUpdateKioskEnrollment(enrollment.id, { command_ack_at: enrollment.command_issued_at })
+        await dbAckKioskCommand(token)
         if (!cancelled && (enrollment.command === 'refresh' || enrollment.command === 'update')) {
           await runKioskCommand(enrollment.command)
         }
@@ -257,6 +251,8 @@ export default function App() {
     return <StoreLaunchScreen />
   }
 
+  if (!sessionReady) return <DisplayFallback />
+
   if (needsOnboarding && accessRole !== 'display') {
     return <FirstLoginOnboarding />
   }
@@ -273,7 +269,7 @@ export default function App() {
 
   const pages: Record<string, React.ReactNode> = {
     home:     <TodayDashboard />,
-    protect:  pinHash && !protectUnlocked ? <LockScreen inline onUnlock={() => setProtectUnlocked(true)} /> : <ProtectPage />,
+    protect:  !protectUnlocked ? <LockScreen onUnlock={() => setProtectUnlocked(true)} /> : <ProtectPage />,
     devices:  <DevicesPage />,
     employees: <EmployeesPage />,
     schedule: <SchedulePage />,
@@ -284,6 +280,8 @@ export default function App() {
     commission: <CommissionSnapshotPage />,
     reports: <ReportsPage />,
     updates:  <PerformanceUpdatePage />,
+    'mrc-calculator': <VoicePlanCalculatorPage />,
+    'nr-tracking': <NRTrackingPage />,
     settings: <SettingsPage />,
   }
 

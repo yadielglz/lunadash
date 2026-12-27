@@ -74,7 +74,7 @@ export function NRTrackingPage() {
     try {
       setEntries(await dbGetNRTrackingEntries(storeId))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load NR tracking')
+      setError(err instanceof Error ? err.message : 'Could not load sales')
     } finally {
       setLoading(false)
     }
@@ -215,7 +215,7 @@ export function NRTrackingPage() {
       setDraft(null)
       setMessage('Sale item updated.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save NR entry')
+      setError(err instanceof Error ? err.message : 'Could not save sale')
     } finally {
       setSaving(false)
     }
@@ -272,7 +272,7 @@ export function NRTrackingPage() {
       setEntries((current) => current.filter((item) => item.saleId !== entry.saleId))
       setMessage('Sale deleted.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete NR entry')
+      setError(err instanceof Error ? err.message : 'Could not delete sale')
     }
   }
 
@@ -286,9 +286,9 @@ export function NRTrackingPage() {
       const saved = await dbMarkNRSaleDashboardPushed(entry.saleId, accessId || accessLabel || 'dashboard-user')
       replaceEntries(saved)
       await queryClient.invalidateQueries({ queryKey: ['today-performance'] })
-      setMessage('Complete sale pushed to LunaDash.')
+      setMessage('Sale now counts on every dashboard.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not push sale to dashboard')
+      setError(err instanceof Error ? err.message : 'Could not show the sale on dashboards')
     } finally {
       setPushingId('')
     }
@@ -296,6 +296,7 @@ export function NRTrackingPage() {
 
   const pushToSource = async (entry: NRTrackingEntry) => {
     if (!canManage || pushingId) return
+    if (!window.confirm('Add this sale to the live tracker? It raises the store totals everyone sees and cannot be undone here.')) return
     setPushingId(entry.id)
     setError('')
     try {
@@ -304,10 +305,8 @@ export function NRTrackingPage() {
       const performance = await fetchPerformanceData()
       const targetIds = [entry.storeId, storeId, dealerCode].map((value) => normalizeStoreId(value ?? ''))
       const row = performance.rows.find((item) => targetIds.includes(normalizeStoreId(item.storeCode)))
-      if (!row) throw new Error('This store is not mapped to a Google performance row.')
+      if (!row) throw new Error('This store has no row in the live tracker.')
       await updatePerformanceSheet({
-        accessId,
-        accessRole: accessRole ?? '',
         storeCode: row.storeCode,
         netRevenue: row.netRevenue + saleSummary.totalNR,
         accessoryRevenue: row.accessoryRevenue + saleSummary.totalAccessoryRevenue,
@@ -318,9 +317,9 @@ export function NRTrackingPage() {
       const saved = await dbMarkNRSaleSourcePushed(entry.saleId, accessId || accessLabel || 'dashboard-user')
       replaceEntries(saved)
       await queryClient.invalidateQueries({ queryKey: ['today-performance'] })
-      setMessage('Complete sale pushed to Google Source and LunaDash.')
+      setMessage('Sale added to the live tracker.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not push sale to Google Source')
+      setError(err instanceof Error ? err.message : 'Could not add the sale to the live tracker')
     } finally {
       setPushingId('')
     }
@@ -329,38 +328,39 @@ export function NRTrackingPage() {
   return (
     <PageFrame width="full">
       <ModuleHeader
-        title="Sales Tracker"
-        description="Build complete multi-item transactions, review combined production, then publish the whole sale to LunaDash or Google Source."
+        title="Sales log"
+        meta="Sales stay here until you publish them"
         actions={
           <div className="flex gap-2">
             <Button variant="ghost" icon={<RefreshCw size={14} />} loading={loading} onClick={loadEntries}>Refresh</Button>
-            <Button variant="primary" icon={<Plus size={14} />} onClick={() => { setSaleItems([]); setDraft(blankDraft()); setError(''); setMessage('') }}>Start sale</Button>
+            <Button variant="primary" icon={<Plus size={14} />} onClick={() => { setSaleItems([]); setDraft(blankDraft()); setError(''); setMessage('') }}>New sale</Button>
           </div>
         }
       />
 
+      <div className="px-4 pb-8 sm:px-5 lg:px-7">
       {(error || message) && <div className="mt-4"><InlineNotice tone={error ? 'danger' : 'success'}>{error || message}</InlineNotice></div>}
 
       {draft && (
         <Card className="mt-4">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-base font-semibold text-[var(--text)]">{entries.some((entry) => entry.id === draft.id) ? 'Edit sale item' : 'New customer sale'}</h2>
-              <p className="mt-1 text-xs text-[var(--text-tertiary)]">Build the complete basket before publishing. Current item NR: <span className="font-semibold text-[var(--status-good-text)]">{formatMoney(draftNr)}</span></p>
+              <h2 className="text-base font-semibold text-[var(--text)]">{entries.some((entry) => entry.id === draft.id) ? 'Edit sale item' : 'New sale'}</h2>
+              <p className="mt-1 text-xs text-[var(--text-tertiary)]">Net revenue for this item: <span className="font-semibold text-[var(--status-good-text)]">{formatMoney(draftNr)}</span></p>
             </div>
             <Button size="icon" variant="ghost" aria-label="Close entry form" onClick={() => { setDraft(null); if (pending) clearPending() }}><X size={16} /></Button>
           </div>
-          {!entries.some((entry) => entry.id === draft.id) && <WorkflowSteps className="mt-4" steps={['Sale details', 'Add items', 'Review & save']} current={saleItems.length > 0 ? 2 : draft.planId ? 1 : 0} />}
+          {!entries.some((entry) => entry.id === draft.id) && <WorkflowSteps className="mt-4" steps={['Sale details', 'Add items', 'Review and save']} current={saleItems.length > 0 ? 2 : draft.planId ? 1 : 0} />}
           <div className="mt-4 flex items-center gap-2 border-b border-[var(--border)] pb-2">
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-2xs font-bold text-white">1</span>
-            <div><div className="text-sm font-semibold text-[var(--text)]">Sale details & next item</div><div className="text-2xs text-[var(--text-tertiary)]">Choose the product, quantity, employee, and transaction details.</div></div>
+            <div><div className="text-sm font-semibold text-[var(--text)]">Sale details and next item</div></div>
           </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Select label="Product family" value={draft.productCategory} onChange={(event) => changeDraftProductCategory(event.target.value as ProductCategory)}>
+            <Select label="Product" value={draft.productCategory} onChange={(event) => changeDraftProductCategory(event.target.value as ProductCategory)}>
               {PRODUCT_CATEGORIES.map((item) => <option key={item} value={item}>{PRODUCT_CATEGORY_LABELS[item]}</option>)}
             </Select>
             {draft.productCategory === 'voice' && <>
-            <Select label="Sale circumstance" value={draft.saleType} onChange={(event) => changeDraftSaleType(event.target.value as 'new-account' | 'add-a-line')}>
+            <Select label="Sale type" value={draft.saleType} onChange={(event) => changeDraftSaleType(event.target.value as 'new-account' | 'add-a-line')}>
               <option value="new-account">New plan sale</option><option value="add-a-line">Add a line</option>
             </Select>
             <Select label="Customer segment" value={draft.category} onChange={(event) => changeDraftCategory(event.target.value as VoicePlanCategory)}>
@@ -368,9 +368,9 @@ export function NRTrackingPage() {
             </Select>
             <Select label="Voice plan" value={draft.planId} onChange={(event) => changeDraftPlan(event.target.value)}>
               <option value="">Select a plan</option>
-              {availableDraftPlans.map((item) => <option key={item.id} value={item.id} disabled={draft.saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{draft.saleType === 'add-a-line' && item.addALineMrc === undefined ? ' · AAL unavailable' : ''}</option>)}
+              {availableDraftPlans.map((item) => <option key={item.id} value={item.id} disabled={draft.saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{draft.saleType === 'add-a-line' && item.addALineMrc === undefined ? ' (no add-a-line rate)' : ''}</option>)}
             </Select>
-            <Select label={draft.saleType === 'add-a-line' ? 'Number of add-a-lines' : 'Voice lines sold'} value={draft.lineCount} disabled={!draft.planId || (draft.saleType === 'add-a-line' && !selectedDraftPlan?.addALineMrc)} onChange={(event) => changeDraftLines(event.target.value)}>
+            <Select label={draft.saleType === 'add-a-line' ? 'Lines added' : 'Voice lines'} value={draft.lineCount} disabled={!draft.planId || (draft.saleType === 'add-a-line' && !selectedDraftPlan?.addALineMrc)} onChange={(event) => changeDraftLines(event.target.value)}>
               <option value="">Select lines</option>
               {(draft.saleType === 'add-a-line' ? [1, 2, 3, 4, 5, 6, 7, 8] : availableDraftLines).map((count) => <option key={count} value={count}>{count}{draft.saleType === 'add-a-line' ? ` × ${formatMoney(selectedDraftPlan?.addALineMrc ?? 0)}` : ` · ${formatMoney(getVoicePlanMrc(draft.planId, count))}`}</option>)}
             </Select>
@@ -395,7 +395,7 @@ export function NRTrackingPage() {
             <div className="sm:col-span-2"><Textarea label="Notes (optional)" rows={1} value={draft.notes} onChange={(event) => setDraft((current) => current ? { ...current, notes: event.target.value } : null)} /></div>
           </div>
           {saleItems.length > 0 && <div className="mt-4 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] p-3">
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--text)]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-2xs font-bold text-white">2</span>Sale basket ({saleItems.length} {saleItems.length === 1 ? 'item' : 'items'})</div>
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[var(--text)]"><span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--accent)] text-2xs font-bold text-white">2</span>Items in this sale ({saleItems.length} {saleItems.length === 1 ? 'item' : 'items'})</div>
             <div className="space-y-2">{saleItems.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 rounded-md bg-[var(--surface)] px-3 py-2 text-xs"><span><strong>{item.planName}</strong> · {PRODUCT_CATEGORY_LABELS[item.productCategory]} × {item.lineCount}</span><span className="flex items-center gap-2 tabular-nums">{formatMoney(item.nr)} NR <button type="button" className="text-[var(--status-danger-text)]" onClick={() => setSaleItems((items) => items.filter((row) => row.id !== item.id))}><X size={13} /></button></span></div>)}</div>
             <SaleTotals entries={saleItems} accessoryRevenue={Number(draft.accessoryRevenue || 0)} compact />
           </div>}
@@ -403,13 +403,13 @@ export function NRTrackingPage() {
             <Button variant="ghost" onClick={() => { setDraft(null); setSaleItems([]); if (pending) clearPending() }}>Cancel</Button>
             {entries.some((entry) => entry.id === draft.id) ? <Button variant="primary" loading={saving} onClick={saveDraft}>Save item</Button> : <>
               <Button variant="secondary" icon={<Plus size={13} />} onClick={saveDraft}>Add item to sale</Button>
-              <Button variant="primary" loading={saving} disabled={saleItems.length === 0} onClick={completeSale}>Save complete sale</Button>
+              <Button variant="primary" loading={saving} disabled={saleItems.length === 0} onClick={completeSale}>Save sale</Button>
             </>}
           </div>
         </Card>
       )}
 
-      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <SummaryCard label="Total NR" value={formatMoney(summary.totalNR)} accent />
         <SummaryCard label="Total MRC" value={formatMoney(summary.totalMRC)} />
         <SummaryCard label="Accessories" value={formatMoney(summary.totalAccessoryRevenue)} />
@@ -422,7 +422,7 @@ export function NRTrackingPage() {
       </div>
 
       <Card className="mt-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <Select label="Reporting period" value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
             <option value="today">Today</option><option value="week">Current week</option><option value="month">Current month</option><option value="custom">Custom range</option>
           </Select>
@@ -434,18 +434,19 @@ export function NRTrackingPage() {
       </Card>
 
       <div className="mt-4 space-y-3">
-        {loading ? <div className="p-8 text-center text-sm text-[var(--text-tertiary)]">Loading NR entries…</div> : filteredEntries.length === 0 ? (
-          <Card><EmptyState icon={<FilePlus2 size={24} />} title="No sales in this period" description="Use the sale builder above to add a complete multi-item transaction." compact /></Card>
+        {loading ? <div className="p-8 text-center text-sm text-[var(--text-tertiary)]">Loading sales…</div> : filteredEntries.length === 0 ? (
+          <Card><EmptyState icon={<FilePlus2 size={24} />} title="No sales in this period" description="Use New sale to record one." compact /></Card>
         ) : (
           groupedSales.map((sale) => <SalePreviewCard key={sale[0].saleId} entries={sale} canPushSource={canManage} pushingId={pushingId} onDashboard={pushToDashboard} onSource={pushToSource} onEdit={editEntry} onDelete={deleteEntry} />)
         )}
+      </div>
       </div>
     </PageFrame>
   )
 }
 
 function SummaryCard({ label, value, accent = false }: { label: string; value: string; accent?: boolean }) {
-  return <Card className={accent ? 'border-[var(--status-good-border)] bg-[var(--status-good-bg)]' : ''}><div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div><div className={`mt-2 text-xl font-bold tabular-nums ${accent ? 'text-[var(--status-good-text)]' : 'text-[var(--text)]'}`}>{value}</div></Card>
+  return <Card className={accent ? 'col-span-2 border-[var(--status-good-border)] bg-[var(--status-good-bg)]' : ''}><div className="text-2xs font-semibold first-letter:uppercase text-[var(--text-tertiary)]">{label}</div><div className={`mt-2 text-xl font-bold tabular-nums ${accent ? 'text-[var(--status-good-text)]' : 'text-[var(--text)]'}`}>{value}</div></Card>
 }
 
 function SaleTotals({ entries, accessoryRevenue, compact = false }: { entries: NRTrackingEntry[]; accessoryRevenue?: number; compact?: boolean }) {
@@ -479,7 +480,7 @@ function SalePreviewCard({ entries, canPushSource, pushingId, onDashboard, onSou
   const sourcePublished = entries.every((entry) => Boolean(entry.sourcePushedAt))
   const dashboardPublished = entries.every((entry) => Boolean(entry.dashboardPushedAt))
   const units = entries.reduce((total, entry) => total + entry.lineCount, 0)
-  const status = sourcePublished ? 'Google Source' : dashboardPublished ? 'Dashboard' : 'Ready to publish'
+  const status = sourcePublished ? 'In live tracker' : dashboardPublished ? 'On dashboards' : 'Not published'
 
   return <Card className="overflow-hidden">
     <div className="flex flex-col gap-3 border-b border-[var(--border)] pb-4 lg:flex-row lg:items-start lg:justify-between">
@@ -491,8 +492,8 @@ function SalePreviewCard({ entries, canPushSource, pushingId, onDashboard, onSou
         <p className="mt-1 text-xs text-[var(--text-tertiary)]">{lead.employeeName || 'Unassigned employee'} · {entries.length} {entries.length === 1 ? 'item' : 'items'} · {units} {units === 1 ? 'unit' : 'units'}{lead.notes ? ` · ${lead.notes}` : ''}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {!dashboardPublished && <Button size="sm" variant="accent" icon={<LayoutDashboard size={13} />} loading={pushingId === lead.id} onClick={() => onDashboard(lead)}>Push to Dash</Button>}
-        {canPushSource && !sourcePublished && <Button size="sm" variant="secondary" icon={<UploadCloud size={13} />} loading={pushingId === lead.id} onClick={() => onSource(lead)}>Push to Google</Button>}
+        {!dashboardPublished && <Button size="sm" variant="accent" icon={<LayoutDashboard size={13} />} loading={pushingId === lead.id} onClick={() => onDashboard(lead)}>Show on dashboards</Button>}
+        {canPushSource && !sourcePublished && <Button size="sm" variant="secondary" icon={<UploadCloud size={13} />} loading={pushingId === lead.id} onClick={() => onSource(lead)}>Add to live tracker</Button>}
         {!sourcePublished && <Button size="sm" variant="danger" icon={<Trash2 size={13} />} onClick={() => onDelete(lead)}>Delete sale</Button>}
       </div>
     </div>
@@ -505,6 +506,6 @@ function SalePreviewCard({ entries, canPushSource, pushingId, onDashboard, onSou
       </div>)}
     </div>
     <SaleTotals entries={entries} />
-    {sourcePublished && <p className="mt-3 text-2xs text-[var(--text-tertiary)]">This sale is locked because its totals have already been added to Google Source.</p>}
+    {sourcePublished && <p className="mt-3 text-2xs text-[var(--text-tertiary)]">Locked: its totals are already in the live tracker.</p>}
   </Card>
 }

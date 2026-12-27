@@ -1,11 +1,13 @@
 import {
   BadgeDollarSign,
+  Calculator,
   CalendarDays,
   CalendarPlus,
   FileText,
   LayoutDashboard,
   ListChecks,
   Monitor,
+  ReceiptText,
   Settings,
   ShieldCheck,
   Smartphone,
@@ -49,6 +51,8 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     items: [
       { id: 'district', icon: Trophy, label: 'District', helper: 'Store ranking and gaps' },
       { id: 'goals', icon: Target, label: 'Goals', helper: 'Targets, pace and past days' },
+      { id: 'nr-tracking', icon: ReceiptText, label: 'Sales log', helper: 'Record sales and post them to the tracker' },
+      { id: 'mrc-calculator', icon: Calculator, label: 'Plan calculator', helper: 'Monthly charge and net revenue by plan' },
       { id: 'commission', icon: BadgeDollarSign, label: 'Commissions', helper: 'Earnings by rep' },
       { id: 'reports', icon: FileText, label: 'Reports', helper: 'Preview and print' },
       { id: 'updates', icon: UploadCloud, label: 'Data updates', short: 'Update', helper: 'Post numbers to the tracker' },

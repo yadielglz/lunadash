@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { MANAGER_ROLES, projectKey, requireSession } from '../_shared/session.ts'
 import Papa from 'npm:papaparse@5.5.3'
 
 const PERFORMANCE_SHEET_CSV_URL =
@@ -244,6 +245,16 @@ Deno.serve(async (req: Request) => {
     // Scheduled invokes do not send JSON.
   }
 
+  // The schedule may call this freely: it only saves after closing. Saving on
+  // demand needs a signed-in manager.
+  if (force) {
+    try {
+      await requireSession(req, MANAGER_ROLES)
+    } catch (error) {
+      return Response.json({ error: error instanceof Error ? error.message : 'Not allowed.' }, { status: 403, headers: CORS_HEADERS })
+    }
+  }
+
   const hour = newYorkHour(now)
   if (!force && hour < SNAPSHOT_START_HOUR) {
     return Response.json({
@@ -255,7 +266,7 @@ Deno.serve(async (req: Request) => {
   const snapshotDay = dateKey(now)
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const supabaseKey = projectKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY')
   if (!supabaseUrl || !supabaseKey) {
     return Response.json({ error: 'Missing Supabase service environment variables' }, { status: 500, headers: CORS_HEADERS })
   }
@@ -265,11 +276,13 @@ Deno.serve(async (req: Request) => {
   try {
     const { data: priorRun } = await supabase
       .from('eod_snapshot_runs')
-      .select('status,attempt_count')
+      .select('status,attempt_count,completed_at')
       .eq('snapshot_date', snapshotDay)
       .maybeSingle()
 
-    if (!force && priorRun?.status === 'complete') {
+    // The 10 PM save is refreshed once after 11 PM to catch late entries.
+    const finalSaved = hour < 23 || newYorkHour(new Date(priorRun?.completed_at ?? 0)) === 23
+    if (!force && priorRun?.status === 'complete' && finalSaved) {
       return Response.json({
         message: `EOD snapshot for ${snapshotDay} is already complete.`,
         skipped: true,

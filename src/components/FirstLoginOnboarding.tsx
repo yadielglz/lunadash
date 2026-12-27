@@ -104,7 +104,7 @@ export function FirstLoginOnboarding() {
     setSaving(true)
     setError('')
     try {
-      await dbMarkAccessOnboarded(accessId)
+      await dbMarkAccessOnboarded()
       setAccessOnboarded()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not finish setup.')

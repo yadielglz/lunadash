@@ -64,6 +64,25 @@ The app expects the tables defined in `schema.sql`. Run that file in the Supabas
 
 The current Supabase client is configured in `src/lib/supabase.ts` with a publishable key. If you move the app to a different Supabase project, update that file or refactor the values into Vite environment variables.
 
+### Sign-in and access rules
+
+The browser never decides who someone is. Each browser gets a Supabase anonymous user, `luna_sign_in` checks the login and PIN in the database, and row level security limits every table to that login's role and stores. PINs are stored with bcrypt and never leave the database. Five wrong PINs lock a login for 5 minutes, doubling up to an hour.
+
+For an existing project, roll it out in this order:
+
+1. In Supabase, open Authentication, then Sign In / Providers, and turn on anonymous sign-ins. Raise the anonymous rate limit (30 an hour per IP by default) if many stores share one internet connection.
+2. Apply `supabase/migrations/20261227180000_device_sessions.sql`. It only adds things, so the current app keeps working.
+3. Deploy the app. Everyone signs in again, with the same PINs.
+4. Deploy the four Edge Functions. Until this is done, tracker updates from the new app are refused.
+5. Sign in to the new app as an admin.
+6. Run `supabase/rollout/lock_down_access.sql`. Until this step the tables are still open to anyone. It stops by itself if step 5 was skipped.
+
+For a fresh project, run `schema.sql`, add the first admin to `store_access_codes` in the SQL editor, then follow the same steps. Do not re-run `schema.sql` or the older setup files afterwards: they add the open policies back.
+
+`supabase/tests/run.sh` checks the rules against a throwaway local Postgres.
+
+The Google Sheets the app reads are separate. Anyone with a sheet's link can open it while it is shared by link.
+
 Data is scoped by the Store Data ID saved in Settings. Every device that should share one store workspace must use the same Store Data ID.
 
 ## Deployment

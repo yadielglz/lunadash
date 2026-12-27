@@ -287,8 +287,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useScheduleStore.setState((s) => ({ employees: sortEmployees(s.employees.map((e) => e.id === employee.id ? employee : e)) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'employees' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId) return
+        const old = p.old as { id: string }
         useScheduleStore.setState((s) => ({ employees: s.employees.filter((e) => e.id !== old.id) }))
       })
 
@@ -302,8 +301,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useScheduleStore.setState((s) => ({ shifts: s.shifts.map((sh) => sh.id === shift.id ? shift : sh) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'shifts' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId) return
+        const old = p.old as { id: string }
         useScheduleStore.setState((s) => ({ shifts: s.shifts.filter((sh) => sh.id !== old.id) }))
       })
 
@@ -317,8 +315,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useScheduleExceptionsStore.setState((s) => ({ exceptions: s.exceptions.map((exception) => exception.id === item.id ? item : exception) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'schedule_exceptions' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId) return
+        const old = p.old as { id: string }
         useScheduleExceptionsStore.setState((s) => ({ exceptions: s.exceptions.filter((exception) => exception.id !== old.id) }))
       })
 
@@ -332,8 +329,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useScheduleBlocksStore.setState((s) => ({ blocks: sortScheduleBlocks(s.blocks.map((item) => item.id === block.id ? block : item)) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'schedule_blocks' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId) return
+        const old = p.old as { id: string }
         useScheduleBlocksStore.setState((s) => ({ blocks: s.blocks.filter((item) => item.id !== old.id) }))
       })
 
@@ -347,8 +343,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useGoalsStore.setState((s) => ({ goals: s.goals.map((g) => g.id === goal.id ? goal : g) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'goals' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId) return
+        const old = p.old as { id: string }
         useGoalsStore.setState((s) => ({ goals: s.goals.filter((g) => g.id !== old.id) }))
       })
 
@@ -364,8 +359,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         useDisplayStore.setState((s) => ({ announcements: s.announcements.map((x) => x.id === a.id ? a : x) }))
       })
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'announcements' }, (p) => {
-        const old = p.old as StoreScopedRow
-        if (!isMain && old.store_id !== storeId && old.store_id !== GLOBAL_ANNOUNCEMENT_STORE_ID) return
+        const old = p.old as { id: string }
         useDisplayStore.setState((s) => ({ announcements: s.announcements.filter((x) => x.id !== old.id) }))
       })
 
@@ -386,8 +380,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       useTasksStore.setState((s) => ({ tasks: s.tasks.map((t) => t.id === task.id ? task : t) }))
     })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'tasks' }, (p) => {
-      const old = p.old as StoreScopedRow
-      if (!isMain && old.store_id !== storeId) return
+      const old = p.old as { id: string }
       useTasksStore.setState((s) => ({ tasks: s.tasks.filter((t) => t.id !== old.id) }))
     })
 
@@ -401,8 +394,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       useCommissionSnapshotStore.setState((s) => ({ snapshots: sortCommissionSnapshots(s.snapshots.map((item) => item.id === snapshot.id ? snapshot : item)) }))
     })
     .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'commission_snapshots' }, (p) => {
-      const old = p.old as StoreScopedRow
-      if (!isMain && old.store_id !== storeId) return
+      const old = p.old as { id: string }
       useCommissionSnapshotStore.setState((s) => ({ snapshots: s.snapshots.filter((item) => item.id !== old.id) }))
     })
 

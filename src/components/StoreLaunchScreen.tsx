@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { AlertTriangle, Loader2, Monitor, ShieldCheck, Smartphone } from 'lucide-react'
 import {
-  dbAuthenticateAccess,
+  dbCheckKiosk,
   dbCreateKioskEnrollment,
-  dbGetKioskEnrollmentByToken,
   dbGetStores,
-  dbTouchKioskEnrollment,
-  type KioskEnrollment,
+  dbSignIn,
+  dbSignOut,
+  type PairingDisplay,
   type StoreAccessCode,
   type StoreSummary,
 } from '../lib/supabase'
-import { hashPin } from '../store/lockStore'
+import { KIOSK_ENROLLMENT_KEY } from '../lib/kiosk'
 import { AccessMode, accessRoleLabel, useUiStore } from '../store/uiStore'
 import { normalizeAccessCode, normalizeStoreId } from '../lib/storeIds'
 import { Button } from './ui/Button'
@@ -18,9 +18,8 @@ import { Input, Select } from './ui/Input'
 import { APP_META } from '../config/appMeta'
 import { LunaWirelessLogo } from './brand/LunaWirelessLogo'
 
-const DEALER_PLACEHOLDERS = ['693D', 'admin', 'Spartans']
+const DEALER_PLACEHOLDERS = ['693D', 'Spartans']
 const KIOSK_LOGIN_CODE = 'KIOSK'
-const KIOSK_ENROLLMENT_KEY = 'luna-kiosk-enrollment-token'
 const LOGIN_CONTROL_CLASS = 'text-[16px] sm:text-sm'
 
 type PendingAccess = {
@@ -29,7 +28,7 @@ type PendingAccess = {
 }
 
 function isValidLoginCode(value: string) {
-  return /^[A-Z0-9_-]{2,20}$/i.test(value) || value.trim().toLowerCase() === 'admin'
+  return /^[A-Z0-9_-]{2,20}$/i.test(value)
 }
 
 function LoginNotice({ children, tone = 'info' }: { children: ReactNode; tone?: 'info' | 'warning' | 'error' }) {
@@ -54,7 +53,7 @@ export function StoreLaunchScreen() {
   const [pin, setPin] = useState('')
   const [mode, setMode] = useState<'manager' | 'display'>('manager')
   const [pendingAccess, setPendingAccess] = useState<PendingAccess | null>(null)
-  const [kioskEnrollment, setKioskEnrollment] = useState<KioskEnrollment | null>(null)
+  const [kioskEnrollment, setKioskEnrollment] = useState<PairingDisplay | null>(null)
   const [selectedStoreId, setSelectedStoreId] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
@@ -71,7 +70,7 @@ export function StoreLaunchScreen() {
     ? [welcomeStore, accessRoleLabel(pendingAccess.access.role)].filter(Boolean).join(' · ')
     : 'Orlando Phoenix operations, performance, and team coverage in one place.'
 
-  const completeKioskEnrollment = useCallback((enrollment: KioskEnrollment) => {
+  const completeKioskEnrollment = useCallback((enrollment: PairingDisplay) => {
     if (!enrollment.store_id || enrollment.status !== 'approved') return
     setAccessSession({
       id: enrollment.id,
@@ -100,7 +99,7 @@ export function StoreLaunchScreen() {
     const token = window.localStorage.getItem(KIOSK_ENROLLMENT_KEY)
     if (!token) return
     let cancelled = false
-    dbGetKioskEnrollmentByToken(token)
+    dbCheckKiosk(token)
       .then((enrollment) => {
         if (cancelled || !enrollment) {
           if (!cancelled) window.localStorage.removeItem(KIOSK_ENROLLMENT_KEY)
@@ -114,7 +113,7 @@ export function StoreLaunchScreen() {
           window.localStorage.removeItem(KIOSK_ENROLLMENT_KEY)
         }
       })
-      .catch(() => window.localStorage.removeItem(KIOSK_ENROLLMENT_KEY))
+      .catch(() => { if (!cancelled) setError('Could not reach the server. This display will pair again once it is back online.') })
     return () => {
       cancelled = true
     }
@@ -125,8 +124,7 @@ export function StoreLaunchScreen() {
     let cancelled = false
     const checkEnrollment = async () => {
       try {
-        await dbTouchKioskEnrollment(kioskEnrollment.device_token)
-        const enrollment = await dbGetKioskEnrollmentByToken(kioskEnrollment.device_token)
+        const enrollment = await dbCheckKiosk(kioskEnrollment.device_token)
         if (cancelled || !enrollment) return
         if (enrollment.status === 'approved') {
           completeKioskEnrollment(enrollment)
@@ -155,7 +153,7 @@ export function StoreLaunchScreen() {
     const code = normalizeAccessCode(dealerCode)
     const cleanPin = pin.trim()
     if (!isValidLoginCode(code)) {
-      setError('Use the store ID or admin login.')
+      setError('Use your store ID or username.')
       return
     }
     if (code !== KIOSK_LOGIN_CODE && !/^\d{4}$/.test(cleanPin)) {
@@ -173,11 +171,16 @@ export function StoreLaunchScreen() {
         return
       }
 
-      const access = await dbAuthenticateAccess(code, await hashPin(cleanPin))
-      if (!access) {
+      const result = await dbSignIn(code, cleanPin)
+      if (result.status === 'locked') {
+        setError(`Too many wrong PINs for this login. Try again in ${result.retry_minutes} minute${result.retry_minutes === 1 ? '' : 's'}.`)
+        return
+      }
+      if (result.status === 'invalid') {
         setError('Login or PIN was not recognized.')
         return
       }
+      const { access } = result
 
       if (access.role === 'admin' || access.role === 'district_manager') {
         let stores: StoreSummary[] = []
@@ -265,7 +268,7 @@ export function StoreLaunchScreen() {
             <div className="space-y-4">
               {limitedBrowserContext && (
                 <LoginNotice tone="warning">
-                  Network dev mode is running over plain HTTP. Login uses compatibility hashing, but some browser features may need HTTPS or localhost.
+                  Network dev mode is running over plain HTTP. Some browser features may need HTTPS or localhost.
                 </LoginNotice>
               )}
 
@@ -345,6 +348,7 @@ export function StoreLaunchScreen() {
                     <Button
                       variant="ghost"
                       onClick={() => {
+                        dbSignOut().catch(() => undefined)
                         setPendingAccess(null)
                         setSelectedStoreId('')
                         setPin('')

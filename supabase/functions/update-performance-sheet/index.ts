@@ -1,4 +1,4 @@
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { MANAGER_ROLES, requireSession } from '../_shared/session.ts'
 
 const DEFAULT_SPREADSHEET_ID = '1hJuUd6UkzfWBeTywVM6Yi5g0BxJodsNLe0XHgt-9nOQ'
 const DEFAULT_SHEET_GID = 1896995460
@@ -6,11 +6,8 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
-const ALLOWED_ROLES = new Set(['admin', 'district_manager', 'manager'])
 
 type UpdatePayload = {
-  accessId?: string
-  accessRole?: string
   storeCode?: string
   traffic?: number
   netRevenue?: number
@@ -136,39 +133,16 @@ function storeCodeFromCell(value: string) {
   return normalizeStoreId((value.split(' - ')[0] ?? '').trim())
 }
 
-async function validateAccess(payload: UpdatePayload) {
-  if (!ALLOWED_ROLES.has(payload.accessRole ?? '')) {
-    throw new Error('Performance updates require manager access or higher.')
-  }
-
-  if (payload.accessId === 'built-in-admin' && payload.accessRole === 'admin') return
-
-  const supabaseUrl = Deno.env.get('SUPABASE_URL')
-  const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
-  if (!supabaseUrl || !supabaseKey) throw new Error('Missing Supabase service environment variables.')
-
-  const supabase = createClient(supabaseUrl, supabaseKey)
-  const { data, error } = await supabase
-    .from('store_access_codes')
-    .select('id, role, is_active')
-    .eq('id', payload.accessId)
-    .maybeSingle()
-  if (error) throw new Error(error.message)
-  if (!data?.is_active || !ALLOWED_ROLES.has(data.role)) {
-    throw new Error('Performance updates require an active manager, district manager, or admin login.')
-  }
-}
-
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS })
   if (req.method !== 'POST') return json({ error: 'Method not allowed.' }, 405)
 
   try {
     const payload = await req.json() as UpdatePayload
-    await validateAccess(payload)
 
     const storeCode = normalizeStoreId(payload.storeCode ?? '')
     if (!storeCode || storeCode === 'main') throw new Error('A valid store code is required.')
+    await requireSession(req, MANAGER_ROLES, storeCode)
 
     const updatePayload = payload.updates ?? payload
     const values = {
