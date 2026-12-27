@@ -71,7 +71,7 @@ The browser never decides who someone is. Each browser gets a Supabase anonymous
 For an existing project, roll it out in this order:
 
 1. In Supabase, open Authentication, then Sign In / Providers, and turn on anonymous sign-ins. Raise the anonymous rate limit (30 an hour per IP by default) if many stores share one internet connection.
-2. Apply `supabase/migrations/20261227180000_device_sessions.sql`. It only adds things, so the current app keeps working.
+2. Apply `supabase/migrations/20261227181907_device_sessions.sql`. It only adds things, so the current app keeps working.
 3. Deploy the app. Everyone signs in again, with the same PINs.
 4. Deploy the four Edge Functions. Until this is done, tracker updates from the new app are refused.
 5. Sign in to the new app as an admin.

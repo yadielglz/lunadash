@@ -1,5 +1,5 @@
 -- Closes direct table access. Run once, by hand, AFTER:
---   1. migration 20261227180000_device_sessions.sql is applied,
+--   1. migration 20261227181907_device_sessions.sql is applied,
 --   2. the matching app version is live, and
 --   3. an admin has signed in on it (this script checks that and stops if not).
 -- Old browser tabs must be refreshed afterwards.
