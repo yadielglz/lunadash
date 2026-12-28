@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { toPng } from 'html-to-image'
 import { AlertCircle, ArrowDown, ArrowUp, Camera, Check, CheckCircle2, ChevronRight, Clock, Copy, LocateFixed, MessageSquarePlus, RefreshCw, RotateCcw, Search, Trash2, X } from 'lucide-react'
 import { Button } from '../../ui/Button'
 import { Input, Select, Textarea } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
 import { GoalBar, InlineNotice, ModuleHeader, Panel, SegmentedControl, ToggleChip } from '../../ui/ModulePrimitives'
 import { CoreGoals, FactList, GoalMetric } from '../../shared/GoalMetric'
-import { paceColor, paceTextColor } from '../../../lib/pace'
-import { tint } from '../../../lib/utils'
+import { paceTextColor } from '../../../lib/pace'
 import { useUiStore } from '../../../store/uiStore'
 import { useDistrictCoachingStore } from '../../../store/districtCoachingStore'
 import { normalizeStoreId } from '../../../lib/storeIds'
@@ -24,7 +22,9 @@ import {
 import { dealerInfoForRow } from '../../../lib/dealers'
 import { copyDistrictEodToClipboard, copyEodToClipboard, districtEodCopyContent, eodCopyContent } from '../../../lib/eodCopy'
 import { fetchDashboardPerformanceData } from '../../../lib/dashboardSales'
-import { CAPTURE_METRIC_LABELS, type CaptureMetric, useEodSettingsStore } from '../../../store/eodSettingsStore'
+import { renderEodImage, type EodImage } from '../../../lib/eodImage'
+import { DistrictEodSheet, EodImagePreview, StoreEodSheet } from './EodImages'
+import { useEodSettingsStore } from '../../../store/eodSettingsStore'
 
 type SortKey = 'overallScore' | 'goalGapScore' | 'netRevenue' | 'netRevenuePct' | 'accessoryRevenue' | 'accessoryPct' | 'totalPp' | 'ppPct' | 'traffic'
 type OptionalColumn = 'traffic' | 'postConv' | 'goals' | 'products'
@@ -58,24 +58,11 @@ const MAIN_STORE_ID = 'main'
 const SORT_STORAGE_KEY = 'lunadash-performance-sort'
 const COLUMN_STORAGE_KEY = 'lunadash-performance-columns'
 const RANK_SNAPSHOT_KEY = 'lunadash-performance-rank-snapshot'
-const STORE_NUMBERS_CAPTURE_SIZE = 720
-const DISTRICT_CAPTURE_FILENAME = 'district-outlook.png'
 const DEFAULT_COLUMNS: Record<OptionalColumn, boolean> = {
   traffic: true,
   postConv: true,
   goals: true,
   products: true,
-}
-
-function isIosDevice() {
-  if (typeof navigator === 'undefined') return false
-  return /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.maxTouchPoints > 1 && /Macintosh|Mac OS X/.test(navigator.userAgent))
-}
-
-function isMobileDevice() {
-  if (typeof navigator === 'undefined') return false
-  return isIosDevice() || /Android|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1
 }
 
 function readStoredSort() {
@@ -110,19 +97,6 @@ function readStoredRankSnapshot() {
   } catch {
     return new Map<string, number>()
   }
-}
-
-function formatCaptureMoney(value: number) {
-  const absolute = Math.abs(value)
-  const sign = value < 0 ? '-' : ''
-  const compact = (divisor: number, suffix: string) => {
-    const truncated = Math.floor((absolute / divisor) * 100) / 100
-    return `${sign}$${truncated.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${suffix}`
-  }
-
-  if (absolute >= 1_000_000) return compact(1_000_000, 'M')
-  if (absolute >= 1_000) return compact(1_000, 'K')
-  return `${sign}$${absolute.toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 }
 
 function rankRows(rows: PerformanceRow[], previousRanks = new Map<string, number>()): RankedRow[] {
@@ -274,302 +248,27 @@ const COLUMN_OPTIONS: { key: OptionalColumn; label: string }[] = [
   { key: 'products', label: 'Products' },
 ]
 
-function CompactStoreNumbersCapture({
-  row,
-  updated,
-  districtAverage,
-}: {
-  row: RankedRow
-  updated: string
-  districtAverage: { netRevenuePct: number; accessoryPct: number; ppPct: number; overallScore: number } | null
-}) {
-  const dealer = dealerInfoForRow(row)
-  const metrics = [
-    ['NR', row.netRevenuePct],
-    ['ACC', row.accessoryPct],
-    ['PP', row.ppPct],
-  ] as const
-  const strongest = [...metrics].sort((a, b) => b[1] - a[1])[0]
-  const weakest = [...metrics].sort((a, b) => a[1] - b[1])[0]
-  const netLeft = row.netRevenueGoal - row.netRevenue
-  const accLeft = row.accessoryGoal - row.accessoryRevenue
-  const ppLeft = row.dortGoal - row.totalPp
-  const primaryMetrics = [
-    ['Net revenue', formatCaptureMoney(row.netRevenue), formatCaptureMoney(row.netRevenueGoal), row.netRevenuePct, netLeft],
-    ['Accessories', formatCaptureMoney(row.accessoryRevenue), formatCaptureMoney(row.accessoryGoal), row.accessoryPct, accLeft],
-    ['Total PP', formatNumber(row.totalPp), formatNumber(row.dortGoal), row.ppPct, ppLeft],
-  ] as const
-  const detailMetrics = [
-    ['Traffic', formatNumber(row.traffic), 'Store visits'],
-    ['Post conv.', formatPercent(row.postConv), 'Conversion'],
-    ['VL', formatNumber(row.vl), 'Voice lines'],
-    ['BTS', formatNumber(row.bts), 'Products'],
-    ['HSI', formatNumber(row.hsi), 'Internet'],
-    ['VISA', formatNumber(row.visa), 'Cards'],
-  ] as const
-  const districtDelta = districtAverage ? row.overallScore - districtAverage.overallScore : null
-
-  return (
-    <div
-      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] p-8 text-[var(--text)]"
-    >
-
-      <div className="relative flex items-start justify-between gap-5">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 text-[12px] font-bold text-[var(--accent)]">
-            Store results
-          </div>
-          <div className="mt-2 truncate font-display text-[32px] font-bold">{dealer?.nickname || row.store}</div>
-          <div className="mt-1 flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
-            <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 font-bold text-[var(--accent)]">{row.storeCode}</span>
-            <span className="truncate">{dealer?.location || row.store}</span>
-          </div>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-right">
-          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Overall score</div>
-          <div className="mt-0.5 font-display text-[28px] font-bold tabular-nums" style={{ color: paceTextColor(row.overallScore) }}>
-            {formatPercent(row.overallScore)}
-          </div>
-          <div className="text-[12px] font-semibold text-[var(--text-secondary)]">District rank #{row.overallRank}</div>
-        </div>
-      </div>
-
-      <div className="relative mt-5 grid grid-cols-3 gap-3">
-        {primaryMetrics.map(([label, value, goal, percent, left]) => (
-          <div key={label} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[12px] font-bold text-[var(--text-secondary)]">{label}</div>
-              <div className="rounded-md px-1.5 py-0.5 text-[12px] font-bold tabular-nums" style={{ color: paceTextColor(percent), background: tint(paceTextColor(percent), 10) }}>
-                {formatPercent(percent)}
-              </div>
-            </div>
-            <div className="mt-3 font-display text-[26px] font-bold tabular-nums">{value}</div>
-            <div className="mt-0.5 text-[12px] text-[var(--text-secondary)]">Goal {goal}</div>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--surface-3)]">
-              <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, background: paceColor(percent) }} />
-            </div>
-            <div className="mt-2 text-[12px] font-semibold tabular-nums text-[var(--text-secondary)]">
-              {left <= 0
-                ? 'Goal cleared'
-                : `${label === 'Total PP' ? formatNumber(left) : formatCaptureMoney(left)} remaining`}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="relative mt-4 grid grid-cols-6 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-        {detailMetrics.map(([label, value, helper], index) => (
-          <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-[var(--border)]' : ''}`}>
-            <div className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</div>
-            <div className="mt-1 text-[17px] font-bold tabular-nums">{value}</div>
-            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">{helper}</div>
-          </div>
-        ))}
-      </div>
-
-      <div className="relative mt-4 grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Strongest</div>
-          <div className="mt-1 text-xl font-bold text-[var(--status-good-text)]">{strongest[0]}</div>
-          <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(strongest[1])} to goal</div>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Opportunity</div>
-          <div className="mt-1 text-xl font-bold text-[var(--status-warn-text)]">{weakest[0]}</div>
-          <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(weakest[1])} to goal</div>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Vs district</div>
-          <div className="mt-1 text-xl font-bold tabular-nums text-[var(--accent)]">
-            {districtDelta === null ? '-' : `${districtDelta >= 0 ? '+' : ''}${formatPercent(districtDelta)}`}
-          </div>
-          <div className="text-[12px] text-[var(--text-secondary)]">blended overall score</div>
-        </div>
-      </div>
-
-      <div className="relative mt-auto flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px] font-semibold text-[var(--text-secondary)]">
-        <span>LunaDash</span>
-        <span>Source refreshed {updated || 'just now'}</span>
-      </div>
-    </div>
-  )
-}
-
-function DistrictNumbersCapture({
-  total,
-  rows,
-  updated,
-  showTotals,
-  showTopFive,
-  showOutlook,
-  captureMetrics,
-}: {
-  total: PerformanceRow
-  rows: RankedRow[]
-  updated: string
-  showTotals: boolean
-  showTopFive: boolean
-  showOutlook: boolean
-  captureMetrics: CaptureMetric[]
-}) {
-  const topFive = [...rows].sort((a, b) => a.overallRank - b.overallRank).slice(0, 5)
-  const goalMetrics = [
-    ['NR', total.netRevenuePct],
-    ['ACC', total.accessoryPct],
-    ['PP', total.ppPct],
-  ] as const
-  const strongest = [...goalMetrics].sort((a, b) => b[1] - a[1])[0]
-  const opportunity = [...goalMetrics].sort((a, b) => a[1] - b[1])[0]
-  const actualValue: Record<CaptureMetric, string> = {
-    netRevenue: formatCaptureMoney(total.netRevenue),
-    accessories: formatCaptureMoney(total.accessoryRevenue),
-    pp: formatNumber(total.totalPp),
-    vl: formatNumber(total.vl),
-    bts: formatNumber(total.bts),
-    hsi: formatNumber(total.hsi),
-    visa: formatNumber(total.visa),
-  }
-  const actuals = captureMetrics.map((metric) => [CAPTURE_METRIC_LABELS[metric], actualValue[metric]] as const)
-
-  return (
-    <div
-      className="eod-capture-light relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg)] p-7 text-[var(--text)]"
-    >
-
-      <div className="relative flex items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-[12px] font-bold text-[var(--accent)]">
-            Luna Wireless
-          </div>
-          <div className="mt-2 font-display text-[32px] font-bold">District Outlook</div>
-          <div className="mt-0.5 text-xs text-[var(--text-secondary)]">Top stores and district pace</div>
-        </div>
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-right">
-          <div className="text-[11px] font-bold text-[var(--text-secondary)]">Source refreshed</div>
-          <div className="mt-1 text-[11px] font-semibold text-[var(--text)]">{updated || 'just now'}</div>
-        </div>
-      </div>
-
-      {showTotals && actuals.length > 0 && (
-        <div
-          className="relative mt-4 grid overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
-          style={{ gridTemplateColumns: `repeat(${actuals.length}, minmax(0, 1fr))` }}
-        >
-          {actuals.map(([label, value], index) => (
-            <div key={label} className={`px-2 py-3 text-center ${index ? 'border-l border-[var(--border)]' : ''}`}>
-              <div className="text-[11px] font-bold text-[var(--text-secondary)]">{label}</div>
-              <div className="mt-1 text-[15px] font-bold tabular-nums text-[var(--text)]">{value}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {showTopFive && (
-        <div className="relative mt-4 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-          <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
-            <div>
-              <div className="text-[11px] font-bold text-[var(--text)]">Top 5 stores</div>
-              <div className="text-[11px] text-[var(--text-secondary)]">Ranked by blended goal performance</div>
-            </div>
-            <div className="flex items-center gap-4 text-[11px] font-bold text-[var(--text-secondary)]">
-              <span className="w-14 text-right">NR</span>
-              <span className="w-14 text-right">ACC</span>
-              <span className="w-8 text-right">PP</span>
-              <span className="w-8 text-right">VL</span>
-              <span className="w-8 text-right">BTS</span>
-            </div>
-          </div>
-          <div className="divide-y divide-[var(--border)]">
-            {topFive.map((row, index) => {
-              const dealer = dealerInfoForRow(row)
-              const lead = index === 0
-              return (
-                <div key={row.store} className="flex items-center gap-3 px-4 py-2">
-                  <div
-                    className={`w-6 flex-none text-center font-display text-lg font-bold ${lead ? 'text-[var(--accent)]' : ''}`}
-                  >
-                    {row.overallRank}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[12px] font-bold text-[var(--text)]">{dealer.nickname}</div>
-                    <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                      <span>{row.storeCode}</span>
-                              <span style={{ color: paceTextColor(row.overallScore) }}>{formatPercent(row.overallScore)} overall</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4 text-[12px] font-bold tabular-nums text-[var(--text)]">
-                    <span className="w-14 text-right">{formatCaptureMoney(row.netRevenue)}</span>
-                    <span className="w-14 text-right">{formatCaptureMoney(row.accessoryRevenue)}</span>
-                    <span className="w-8 text-right">{formatNumber(row.totalPp)}</span>
-                    <span className="w-8 text-right">{formatNumber(row.vl)}</span>
-                    <span className="w-8 text-right">{formatNumber(row.bts)}</span>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-      )}
-
-      {showOutlook && (
-        <div className="relative mt-4 grid grid-cols-[1.5fr_0.75fr_0.75fr] gap-3">
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
-            <div className="text-[11px] font-bold text-[var(--text-secondary)]">District pace</div>
-            <div className="mt-2 grid grid-cols-3 gap-4">
-              {goalMetrics.map(([label, value]) => (
-                <div key={label}>
-                  <div className="flex items-end justify-between gap-2">
-                    <span className="text-[12px] font-bold text-[var(--text-secondary)]">{label}</span>
-                    <span className="text-[11px] font-bold tabular-nums" style={{ color: paceTextColor(value) }}>{formatPercent(value)}</span>
-                  </div>
-                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
-                    <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(value, 0), 100)}%`, background: paceColor(value) }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
-            <div className="text-[11px] font-bold text-[var(--text-secondary)]">Strongest</div>
-            <div className="mt-1 text-lg font-bold text-[var(--status-good-text)]">{strongest[0]}</div>
-            <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(strongest[1])} to goal</div>
-          </div>
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
-            <div className="text-[11px] font-bold text-[var(--text-secondary)]">Opportunity</div>
-            <div className="mt-1 text-lg font-bold text-[var(--status-warn-text)]">{opportunity[0]}</div>
-            <div className="text-[12px] text-[var(--text-secondary)]">{formatPercent(opportunity[1])} to goal</div>
-          </div>
-        </div>
-      )}
-
-      <div className="relative mt-auto flex items-center justify-between border-t border-[var(--border)] pt-3 text-[11px] font-semibold text-[var(--text-secondary)]">
-        <span>LunaDash</span>
-        <span>Live results from the tracker</span>
-      </div>
-    </div>
-  )
-}
-
 function StoreDetailDrawer({
   row,
   updated,
+  storeCount,
   districtAverage,
   onClose,
 }: {
   row: RankedRow | null
   updated: string
+  storeCount: number
   districtAverage: { netRevenuePct: number; accessoryPct: number; ppPct: number; overallScore: number } | null
   onClose: () => void
 }) {
   const captureRef = useRef<HTMLDivElement | null>(null)
   const copyFormat = useEodSettingsStore((state) => state.copyFormat)
   const [capturing, setCapturing] = useState(false)
-  const [capturePreview, setCapturePreview] = useState<{ dataUrl: string; file: File } | null>(null)
+  const [capturePreview, setCapturePreview] = useState<EodImage | null>(null)
   const [captureError, setCaptureError] = useState('')
   const [copyPreview, setCopyPreview] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
   const [drawerScrolled, setDrawerScrolled] = useState(false)
-  const [capturePreviewScrolled, setCapturePreviewScrolled] = useState(false)
   const [noteText, setNoteText] = useState('')
   const notes = useDistrictCoachingStore((s) => s.notes)
   const addNote = useDistrictCoachingStore((s) => s.addNote)
@@ -591,7 +290,6 @@ function StoreDetailDrawer({
 
   useEffect(() => {
     setDrawerScrolled(false)
-    setCapturePreviewScrolled(false)
     setCapturePreview(null)
     setCaptureError('')
     setCopyPreview('')
@@ -621,82 +319,13 @@ function StoreDetailDrawer({
     if (!captureRef.current || !row || capturing) return
     setCapturing(true)
     setCaptureError('')
-    const captureNode = captureRef.current
-    const previousCaptureStyle = captureNode.getAttribute('style')
     try {
-      Object.assign(captureNode.style, {
-        backgroundColor: '#f5f9fc',
-        height: `${STORE_NUMBERS_CAPTURE_SIZE}px`,
-        left: '0',
-        opacity: '1',
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        position: 'fixed',
-        top: '0',
-        width: `${STORE_NUMBERS_CAPTURE_SIZE}px`,
-        zIndex: '10000',
-      })
-
       const fileName = `${row.storeCode}-${captureTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-
-      const dataUrl = await toPng(captureNode, {
-        cacheBust: true,
-        height: STORE_NUMBERS_CAPTURE_SIZE,
-        pixelRatio: Math.min(window.devicePixelRatio || 2, 3),
-        width: STORE_NUMBERS_CAPTURE_SIZE,
-        backgroundColor: '#f5f9fc',
-      })
-      const response = await fetch(dataUrl)
-      const blob = await response.blob()
-      const file = new File([blob], fileName, { type: 'image/png' })
-
-      if (isMobileDevice()) {
-        setCapturePreview({ dataUrl, file })
-        return
-      }
-
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: captureTitle,
-            text: `${captureTitle} refreshed ${updated || 'just now'}`,
-          })
-        } catch (error) {
-          if (!(error instanceof Error && error.name === 'AbortError')) {
-            setCapturePreview({ dataUrl, file })
-          }
-        }
-        return
-      }
-
-      const link = document.createElement('a')
-      link.href = dataUrl
-      link.download = fileName
-      link.click()
+      setCapturePreview(await renderEodImage(captureRef.current, fileName))
     } catch {
       setCaptureError('Could not create the store image. Try again.')
     } finally {
-      if (previousCaptureStyle === null) {
-        captureNode.removeAttribute('style')
-      } else {
-        captureNode.setAttribute('style', previousCaptureStyle)
-      }
       setCapturing(false)
-    }
-  }
-
-  const shareCapture = async () => {
-    if (!capturePreview) return
-    setCaptureError('')
-    try {
-      await navigator.share({ files: [capturePreview.file] })
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        setCaptureError('Could not share the image. Use Download or press and hold the image to copy it.')
-      }
     }
   }
 
@@ -713,14 +342,7 @@ function StoreDetailDrawer({
       >
         {row && (
           <>
-            <div
-              ref={captureRef}
-              className="fixed left-[-10000px] top-0 overflow-hidden bg-[var(--surface)]"
-              style={{ width: STORE_NUMBERS_CAPTURE_SIZE, height: STORE_NUMBERS_CAPTURE_SIZE }}
-              aria-hidden="true"
-            >
-              <CompactStoreNumbersCapture row={row} updated={updated} districtAverage={districtAverage} />
-            </div>
+            <StoreEodSheet ref={captureRef} row={row} storeCount={storeCount} updated={updated} />
             <div className="store-detail-header flex items-center justify-between gap-3 border-b border-[var(--border)] px-5 py-4">
               <div className="store-detail-header-copy min-w-0">
                 <div className="store-detail-title truncate text-base font-semibold text-[var(--text)]">{captureTitle}</div>
@@ -749,7 +371,7 @@ function StoreDetailDrawer({
                 </Button>
               </div>
             </div>
-            {captureError && !capturePreview && (
+            {captureError && (
               <InlineNotice tone="danger" title="Store numbers image">{captureError}</InlineNotice>
             )}
             <div
@@ -850,38 +472,7 @@ function StoreDetailDrawer({
           </>
         )}
       </aside>
-      {row && capturePreview && (
-        <div className={`capture-preview-dialog absolute inset-0 z-[300] flex flex-col bg-black/90 p-4 ${capturePreviewScrolled ? 'capture-preview-dialog-scrolled' : ''}`} role="dialog" aria-modal="true" aria-label="Store numbers capture">
-          <div className="capture-preview-header mx-auto flex w-full max-w-[720px] items-center justify-between gap-3 pb-3 text-white">
-            <div className="capture-preview-header-copy min-w-0">
-              <div className="capture-preview-title truncate text-sm font-semibold">Store numbers ready</div>
-              <div className="capture-preview-subtitle text-xs text-white/70">Press and hold the image, then choose Copy.</div>
-            </div>
-            <Button size="icon" variant="secondary" onClick={() => {
-              setCapturePreview(null)
-              setCaptureError('')
-            }} aria-label="Close capture preview">
-              <X size={16} />
-            </Button>
-          </div>
-          <div className="capture-preview-content min-h-0 flex-1 overflow-auto overscroll-contain" onScroll={(event) => setCapturePreviewScrolled(event.currentTarget.scrollTop > 24)}>
-            <div className="mx-auto mb-3 flex max-w-[720px] flex-wrap items-center gap-3 text-white">
-              {typeof navigator.share === 'function' && navigator.canShare?.({ files: [capturePreview.file] }) && (
-                <Button size="sm" onClick={shareCapture}>Share image</Button>
-              )}
-              <a className="inline-flex min-h-11 items-center px-2 text-sm font-semibold" href={capturePreview.dataUrl} download={capturePreview.file.name}>
-                Download PNG
-              </a>
-            </div>
-            {captureError && <p role="alert" className="mb-3 text-center text-sm text-white">{captureError}</p>}
-            <img
-              src={capturePreview.dataUrl}
-              alt={`${captureTitle} capture`}
-              className="mx-auto block h-auto max-w-full rounded-lg"
-            />
-          </div>
-        </div>
-      )}
+      <EodImagePreview image={row ? capturePreview : null} title={captureTitle} onClose={() => setCapturePreview(null)} />
       <Modal open={Boolean(row && copyPreview)} title="Copy store EOD" subtitle="Select and copy the report below." onClose={() => setCopyPreview('')}>
         <Textarea aria-label="Store EOD report" readOnly value={copyPreview} rows={10} className="text-[16px]" />
       </Modal>
@@ -907,7 +498,7 @@ export function PerformancePage() {
   const [previousRanks, setPreviousRanks] = useState(() => readStoredRankSnapshot())
   const [selectedStore, setSelectedStore] = useState<RankedRow | null>(null)
   const [districtCapturing, setDistrictCapturing] = useState(false)
-  const [districtImage, setDistrictImage] = useState<{ dataUrl: string; file: File } | null>(null)
+  const [districtImage, setDistrictImage] = useState<EodImage | null>(null)
   const [districtImageError, setDistrictImageError] = useState('')
   const [districtCopyPreview, setDistrictCopyPreview] = useState('')
   const [districtCopyState, setDistrictCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
@@ -1123,98 +714,31 @@ export function PerformancePage() {
   }
 
   const captureDistrict = async () => {
-    const captureNode = districtCaptureRef.current
-    if (!captureNode || !total || districtCapturing) return
+    if (!districtCaptureRef.current || !total || districtCapturing) return
     setDistrictCapturing(true)
     setDistrictImageError('')
-    const previousCaptureStyle = captureNode.getAttribute('style')
     try {
-      Object.assign(captureNode.style, {
-        backgroundColor: '#f5f9fc',
-        height: `${STORE_NUMBERS_CAPTURE_SIZE}px`,
-        left: '0',
-        opacity: '1',
-        overflow: 'hidden',
-        pointerEvents: 'none',
-        position: 'fixed',
-        top: '0',
-        width: `${STORE_NUMBERS_CAPTURE_SIZE}px`,
-        zIndex: '10000',
-      })
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      await new Promise((resolve) => window.requestAnimationFrame(resolve))
-      const dataUrl = await toPng(captureNode, {
-        cacheBust: true,
-        height: STORE_NUMBERS_CAPTURE_SIZE,
-        pixelRatio: Math.min(window.devicePixelRatio || 2, 3),
-        width: STORE_NUMBERS_CAPTURE_SIZE,
-        backgroundColor: '#f5f9fc',
-      })
-      const response = await fetch(dataUrl)
-      const blob = await response.blob()
-      const file = new File([blob], DISTRICT_CAPTURE_FILENAME, { type: 'image/png' })
-      if (isMobileDevice()) {
-        setDistrictImage({ dataUrl, file })
-        return
-      }
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: 'District Outlook',
-            text: `District Outlook refreshed ${updated || 'just now'}`,
-          })
-        } catch (error) {
-          if (!(error instanceof Error && error.name === 'AbortError')) {
-            setDistrictImage({ dataUrl, file })
-          }
-        }
-        return
-      }
-      const link = document.createElement('a')
-      link.href = dataUrl
-      link.download = DISTRICT_CAPTURE_FILENAME
-      link.click()
+      setDistrictImage(await renderEodImage(districtCaptureRef.current, 'district-eod.png'))
     } catch {
       setDistrictImageError('Could not create the district image. Try again.')
     } finally {
-      if (previousCaptureStyle === null) captureNode.removeAttribute('style')
-      else captureNode.setAttribute('style', previousCaptureStyle)
       setDistrictCapturing(false)
-    }
-  }
-
-  const shareDistrictImage = async () => {
-    if (!districtImage || !navigator.share) return
-    setDistrictImageError('')
-    try {
-      await navigator.share({ files: [districtImage.file], title: 'District Outlook' })
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        setDistrictImageError('Could not share the image. Use Download or press and hold the image to copy it.')
-      }
     }
   }
 
   return (
     <div className="performance-suite district-performance-page flex h-full flex-col overflow-hidden">
       {total && (
-        <div
+        <DistrictEodSheet
           ref={districtCaptureRef}
-          className="fixed left-[-10000px] top-0 overflow-hidden bg-[var(--surface)]"
-          style={{ width: STORE_NUMBERS_CAPTURE_SIZE, height: STORE_NUMBERS_CAPTURE_SIZE }}
-          aria-hidden="true"
-        >
-          <DistrictNumbersCapture
-            total={total}
-            rows={rankedRows}
-            updated={updated}
-            showTotals={captureShowTotals}
-            showTopFive={captureShowTopFive}
-            showOutlook={captureShowOutlook}
-            captureMetrics={captureMetrics}
-          />
-        </div>
+          total={total}
+          rows={rankedRows}
+          updated={updated}
+          showTotals={captureShowTotals}
+          showTopFive={captureShowTopFive}
+          showOutlook={captureShowOutlook}
+          captureMetrics={captureMetrics}
+        />
       )}
       <ModuleHeader
         title="District"
@@ -1518,36 +1042,11 @@ export function PerformancePage() {
           >
             <Textarea aria-label="District EOD report" readOnly value={districtCopyPreview} rows={10} className="text-[16px]" />
           </Modal>
-          <Modal
-            open={Boolean(districtImage)}
-            title="District Outlook image"
-            subtitle="Press and hold the image to copy it."
-            size="lg"
-            contentClassName="min-h-0 overscroll-contain p-4"
-            onClose={() => {
-              setDistrictImage(null)
-              setDistrictImageError('')
-            }}
-          >
-            {districtImage && (
-              <>
-                <div className="mb-3 flex flex-wrap items-center gap-3">
-                  {typeof navigator.share === 'function' && navigator.canShare?.({ files: [districtImage.file] }) && (
-                    <Button size="sm" onClick={shareDistrictImage}>Share image</Button>
-                  )}
-                  <a className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-[var(--accent)]" href={districtImage.dataUrl} download={DISTRICT_CAPTURE_FILENAME}>
-                    Download PNG
-                  </a>
-                </div>
-                {districtImageError && <p role="alert" className="mb-3 text-sm text-[var(--text-secondary)]">{districtImageError}</p>}
-                <img className="mx-auto block h-auto max-w-full rounded-lg" src={districtImage.dataUrl} alt="District Outlook report" />
-              </>
-            )}
-          </Modal>
+          <EodImagePreview image={districtImage} title="District EOD" onClose={() => setDistrictImage(null)} />
         </>,
         document.body,
       )}
-      {selectedStore && <StoreDetailDrawer row={selectedStore} updated={updated} districtAverage={districtAverage} onClose={() => setSelectedStore(null)} />}
+      {selectedStore && <StoreDetailDrawer row={selectedStore} storeCount={rankedRows.length} updated={updated} districtAverage={districtAverage} onClose={() => setSelectedStore(null)} />}
     </div>
   )
 }

@@ -174,7 +174,7 @@ function GeneralSection() {
           onChange={setCopyFormat}
         />
       </Row>
-      <Row layout="stacked" label="Custom District Capture" description="Choose which sections appear in the shareable District Outlook image">
+      <Row layout="stacked" label="District EOD image" description="Choose which sections appear in the image you share">
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3">
             <Toggle checked={captureShowTotals} onChange={setCaptureShowTotals} label="District totals" size="sm" />
@@ -187,7 +187,7 @@ function GeneralSection() {
           </div>
         </div>
       </Row>
-      <Row layout="stacked" label="Capture Values" description="Select the actual district totals shown across the top of the capture">
+      <Row layout="stacked" label="District totals" description="Choose which amounts appear in the image">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(CAPTURE_METRIC_LABELS) as CaptureMetric[]).map((metric) => {
             const selected = captureMetrics.includes(metric)
@@ -212,7 +212,7 @@ function GeneralSection() {
       </Row>
       <div className="flex items-center gap-2 px-1 text-xs text-[var(--text-tertiary)]">
         <Camera size={13} />
-        Changes apply immediately to Capture and EOD Copy in District Outlook.
+        Changes apply the next time you copy an EOD or make an image.
       </div>
     </Section>
     </>
