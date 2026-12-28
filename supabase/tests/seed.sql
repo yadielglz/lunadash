@@ -11,7 +11,7 @@ insert into announcements (id, store_id, text) values ('na','AAA1','a'), ('nb','
 insert into commission_snapshots (id, store_id, snapshot_date) values ('ca','AAA1','2026-12-27'), ('cb','BBB2','2026-12-27');
 insert into goals (id, store_id, title, category, target) values ('ga','AAA1','a','x',1), ('gb','BBB2','b','x',1), ('gm','main','m','x',1);
 insert into nr_tracking_entries (id, sale_id, sale_date, store_id, source, category, plan_id, plan_name, line_count, mrc, nr, account_line_count_after, account_mrc_after, dashboard_pushed_at)
-values ('sa','sa','2026-12-27','AAA1','manual','consumer','p','p',1,1,1,1,1,null), ('sb','sb','2026-12-27','BBB2','manual','consumer','p','p',1,1,1,1,1,null), ('sp','sp','2026-12-27','BBB2','manual','consumer','p','p',1,1,1,1,1,now());
+values ('sa','sa','2026-12-27','AAA1','manual','consumer','experience-more','Experience More',1,1,1,1,1,null), ('sb','sb','2026-12-27','BBB2','manual','consumer','experience-more','Experience More',1,1,1,1,1,null), ('sp','sp','2026-12-27','BBB2','manual','consumer','experience-more','Experience More',1,1,1,1,1,now());
 
 -- Helpers: act as browser N, and assert.
 create schema test; grant usage on schema test to public;

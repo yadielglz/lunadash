@@ -52,7 +52,24 @@ function plan(
   }
 }
 
+// T-Mix, on sale since November 2026. Checked December 28, 2026.
+// Like every price here, these are before AutoPay, taxes and fees.
+const T_MIX_NOTE = ['Price before AutoPay, which takes $10 off each line.']
+const FIRST_RESPONDER_NOTE = [...T_MIX_NOTE, 'First responders may be priced differently. Confirm before quoting.']
+const MILITARY = 'Qualified military or first-responder customer'
+
 export const VOICE_PLANS: readonly VoicePlan[] = [
+  plan('t-mix-saver', 'T-Mix Saver', 'consumer', { 1: 55, 2: 100 }, undefined, T_MIX_NOTE, 45),
+  plan('t-mix-standard', 'T-Mix Standard', 'consumer', { 1: 65, 2: 105, 3: 130, 4: 155, 5: 180, 6: 205 }, undefined, T_MIX_NOTE, 25),
+  plan('t-mix-more', 'T-Mix More', 'consumer', { 1: 85, 2: 150, 3: 185, 4: 220, 5: 255, 6: 290, 7: 325, 8: 360 }, undefined, T_MIX_NOTE, 35),
+  plan('t-mix-loaded', 'T-Mix Loaded', 'consumer', { 1: 105, 2: 180, 3: 230, 4: 280, 5: 330, 6: 380, 7: 430, 8: 480 }, undefined, T_MIX_NOTE, 50),
+  plan('t-mix-saver-55-plus', 'T-Mix Saver 55+', '55-plus', { 1: 40, 2: 80 }, 'Qualified 55+ customer', T_MIX_NOTE, 40),
+  plan('t-mix-standard-55-plus', 'T-Mix Standard 55+', '55-plus', { 1: 60, 2: 95 }, 'Qualified 55+ customer', T_MIX_NOTE, 35),
+  plan('t-mix-more-55-plus', 'T-Mix More 55+', '55-plus', { 1: 75, 2: 140 }, 'Qualified 55+ customer', T_MIX_NOTE, 65),
+  plan('t-mix-loaded-55-plus', 'T-Mix Loaded 55+', '55-plus', { 1: 95, 2: 170 }, 'Qualified 55+ customer', T_MIX_NOTE, 75),
+  plan('t-mix-standard-military', 'T-Mix Standard w/Military Savings', 'military-first-responder', { 1: 55, 2: 90, 3: 115, 4: 140, 5: 165, 6: 190 }, MILITARY, FIRST_RESPONDER_NOTE, 25),
+  plan('t-mix-more-military', 'T-Mix More w/Military Savings', 'military-first-responder', { 1: 70, 2: 125, 3: 160, 4: 195, 5: 230 }, MILITARY, FIRST_RESPONDER_NOTE, 35),
+  plan('t-mix-loaded-military', 'T-Mix Loaded w/Military Savings', 'military-first-responder', { 1: 90, 2: 150, 3: 195, 4: 240, 5: 285 }, MILITARY, FIRST_RESPONDER_NOTE, 45),
   plan('essentials-savers', 'Essentials Savers', 'consumer', { 1: 55, 2: 90 }, undefined, undefined, 35),
   plan('essentials', 'Essentials', 'consumer', { 3: 120 }, undefined, ['Currently available for the provided 3-line configuration.'], 25),
   plan('essentials-4x100-offer', 'Essentials 4x100 Offer', 'consumer', { 4: 120, 5: 150, 6: 180 }, undefined, undefined, 30),

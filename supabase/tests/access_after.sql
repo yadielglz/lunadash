@@ -36,7 +36,7 @@ select test.denied($$insert into announcements (id, store_id, text) values ('z',
 select test.denied($$insert into shifts (id, store_id, date, start_time, end_time) values ('z','AAA1','d','1','2')$$, 'employee edits the schedule');
 select test.is(count(*)::text, '0', 'employee lists no logins') from luna_access_list();
 insert into nr_tracking_entries (id, sale_id, sale_date, store_id, source, category, plan_id, plan_name, line_count, mrc, nr, account_line_count_after, account_mrc_after)
-values ('s2','s2','2026-12-27','AAA1','manual','consumer','p','p',1,1,1,1,1);
+values ('s2','s2','2026-12-27','AAA1','manual','consumer','experience-more','Experience More',1,1,1,1,1);
 select test.denied($$update nr_tracking_entries set store_id = 'BBB2' where id = 's2'$$, 'moving a sale to another store');
 
 -- Manager
