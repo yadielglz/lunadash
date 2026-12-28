@@ -6,7 +6,7 @@ import type { CommissionSnapshot } from '../../../store/commissionSnapshotStore'
 const WIDTH = 1056
 const HEIGHT = 816
 export const LETTER_PIXEL_RATIO = 3.125
-const ROWS_HEIGHT = 500
+const ROWS_HEIGHT = 476
 
 type Metric = {
   label: string
@@ -24,27 +24,32 @@ const METRICS: Metric[] = [
   { label: 'Voice lines', value: 'voiceLines', goal: 'voiceLinesGoal' },
   { label: 'BTS', value: 'bts', goal: 'btsGoal' },
 ]
-const COLUMNS = 'grid grid-cols-[minmax(0,1.75fr)_1.1fr_1.1fr_0.8fr_1.1fr_1.1fr_1.1fr_0.95fr_0.95fr_0.7fr] items-center gap-x-3 px-2 text-right tabular-nums'
+const COLUMNS = 'grid grid-cols-[minmax(0,1.5fr)_1.05fr_1.05fr_1.1fr_1fr_1.1fr_1.15fr_0.95fr_0.95fr_0.95fr] items-center gap-x-3 px-2 text-right tabular-nums'
 
 const money = (value: number) => value.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
 const amount = (value: number, isMoney?: boolean) => (isMoney ? money(value) : value.toLocaleString('en-US', { maximumFractionDigits: 2 }))
 const percent = (value: number, of: number) => (of > 0 ? (value / of) * 100 : null)
 const sum = (rows: CommissionSnapshot[], key: Metric['value'] | Metric['goal'] | 'commission' | 'commissionOpportunity') => rows.reduce((total, row) => total + row[key], 0)
 
-function Share({ value }: { value: number | null }) {
-  return value === null
-    ? <span className="text-[var(--text-secondary)]">-</span>
-    : <span className="font-bold" style={{ color: paceTextColor(value) }}>{Math.floor(value)}%</span>
+/** The bar stops at full; the percentage beside it keeps counting past 100. */
+function Attainment({ value, large }: { value: number | null; large?: boolean }) {
+  const color = value === null ? undefined : paceTextColor(value)
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className="h-[0.45em] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--surface-3)]">
+        {value !== null && <div className="h-full rounded-full" style={{ width: `${Math.max(0, Math.min(value, 100))}%`, backgroundColor: color }} />}
+      </div>
+      <span className={`flex-none font-bold ${large ? '' : 'text-[0.8em]'}`} style={{ color }}>{value === null ? '-' : `${Math.floor(value)}%`}</span>
+    </div>
+  )
 }
 
-function Cell({ value, goal, isMoney, note }: { value: number; goal: number; isMoney?: boolean; note?: string }) {
+function Cell({ value, goal, isMoney, showGoal }: { value: number; goal: number; isMoney?: boolean; showGoal: boolean }) {
   return (
     <div className="leading-[1.25]">
       <div className="font-semibold">{amount(value, isMoney)}</div>
-      <div className="text-[0.8em]">
-        {note && <span className="text-[var(--text-secondary)]">{note} </span>}
-        <Share value={percent(value, goal)} />
-      </div>
+      {showGoal && <div className="whitespace-nowrap text-[0.75em] text-[var(--text-secondary)]">{goal > 0 ? `of ${amount(goal, isMoney)}` : 'No goal'}</div>}
+      <Attainment value={percent(value, goal)} />
     </div>
   )
 }
@@ -94,25 +99,25 @@ export const CommissionSheet = forwardRef<HTMLDivElement, { rows: CommissionSnap
             <span className={`${rowHeight > 56 ? 'line-clamp-3' : 'line-clamp-2'} text-left text-[1.05em] font-bold leading-[1.15]`}>{row.employeeName || 'Unassigned'}</span>
             <span className="font-bold">{money(row.commission)}</span>
             <span>{money(row.commissionOpportunity)}</span>
-            <Share value={percent(row.commission, row.commissionOpportunity)} />
+            <Attainment large value={percent(row.commission, row.commissionOpportunity)} />
             <span>{open(row)}</span>
-            {METRICS.map((metric) => <Cell key={metric.value} value={row[metric.value]} goal={row[metric.goal]} isMoney={metric.money} />)}
+            {METRICS.map((metric) => <Cell key={metric.value} value={row[metric.value]} goal={row[metric.goal]} isMoney={metric.money} showGoal={rowHeight > 56} />)}
           </div>
         ))}
         <div className={`${COLUMNS} rounded-b-lg bg-[var(--surface-2)] py-2.5 text-[15px]`}>
           <span className="text-left font-display text-[17px] font-extrabold">Team</span>
           <span className="font-bold">{money(paid)}</span>
           <span>{money(opportunity)}</span>
-          <Share value={captured} />
+          <Attainment large value={captured} />
           <span>{money(rows.reduce((total, row) => total + Math.max(row.commissionOpportunity - row.commission, 0), 0))}</span>
           {METRICS.map((metric) => {
             const divisor = metric.average ? rows.length : 1
-            return <Cell key={metric.value} value={sum(rows, metric.value) / divisor} goal={sum(rows, metric.goal) / divisor} isMoney={metric.money} note={metric.average ? 'avg' : undefined} />
+            return <Cell key={metric.value} value={sum(rows, metric.value) / divisor} goal={sum(rows, metric.goal) / divisor} isMoney={metric.money} showGoal />
           })}
         </div>
 
         <div className="mt-auto flex justify-between text-[13px] font-medium text-[var(--text-secondary)]">
-          <span>Luna Wireless. Percentages under each result are percent of goal.</span>
+          <span>Luna Wireless. Bars show percent of goal reached. Team revenue and VAF are averages per person.</span>
           {updated && <span>Updated {new Date(updated).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</span>}
         </div>
       </div>
