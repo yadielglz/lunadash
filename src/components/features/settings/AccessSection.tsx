@@ -1,423 +1,137 @@
-import { useEffect, useState } from 'react'
-import { KeyRound, Plus, Check, Edit2, Power, Trash2, ChevronDown } from 'lucide-react'
-import { accessRoleLabel, useUiStore, AccessRole } from '../../../store/uiStore'
-import {
-  dbGetAccessCodes,
-  dbSaveAccessCode,
-  dbDeleteAccessCode,
-  dbGetStores,
-  type StoreAccessCode,
-  type StoreSummary,
-} from '../../../lib/supabase'
-import { Input, Select } from '../../ui/Input'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { useUiStore } from '../../../store/uiStore'
+import { dbGetAccessCodes, dbGetStores, type StoreAccessCode } from '../../../lib/supabase'
+import { getDealerInfo } from '../../../lib/dealers'
+import { groupUsers, lastUsedLabel, seesEveryStore } from '../../../lib/loginUsers'
+import { normalizeStoreId } from '../../../lib/storeIds'
+import { cn } from '../../../lib/utils'
+import { Badge } from '../../ui/Badge'
 import { Button } from '../../ui/Button'
-import { normalizeAccessCode, normalizeStoreId } from '../../../lib/storeIds'
-import { Section } from './SettingsLayout'
+import { Input } from '../../ui/Input'
+import { EmptyState, InlineNotice, ModuleSkeleton, Panel } from '../../ui/ModulePrimitives'
+import { UserEditor, type StoreChoice } from './UserEditor'
+
+const storeName = (id: string) => (normalizeStoreId(id) === 'main' ? 'All stores' : getDealerInfo(id)?.location || id)
+
+function storesLabel(user: StoreAccessCode) {
+  if (seesEveryStore(user.role)) return 'All stores'
+  const others = (user.assigned_store_ids ?? []).filter((id) => id !== user.store_id).length
+  return `${storeName(user.store_id)}${others ? ` + ${others} more` : ''}`
+}
 
 export function AccessSection() {
-  const { accessRole, storeId, dealerCode, accessLabel } = useUiStore()
-  const [codes, setCodes] = useState<StoreAccessCode[]>([])
-  const [stores, setStores] = useState<StoreSummary[]>([])
-  const [loading, setLoading] = useState(false)
+  const { accessRole, accessId, storeId } = useUiStore()
+  const [users, setUsers] = useState<StoreAccessCode[] | null>(null)
+  const [stores, setStores] = useState<StoreChoice[]>([])
+  const [query, setQuery] = useState('')
+  const [editing, setEditing] = useState<StoreAccessCode | 'new' | null>(null)
   const [error, setError] = useState('')
-  const [dealer, setDealer] = useState('')
-  const [pin, setPin] = useState('')
-  const [newStoreId, setNewStoreId] = useState(storeId === 'main' ? '' : storeId)
-  const [assignedStoreIds, setAssignedStoreIds] = useState<string[]>(storeId && storeId !== 'main' ? [storeId] : [])
-  const [role, setRole] = useState<AccessRole>('employee')
-  const [label, setLabel] = useState('')
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editDealer, setEditDealer] = useState('')
-  const [editLabel, setEditLabel] = useState('')
-  const [editStoreId, setEditStoreId] = useState('')
-  const [editAssignedStoreIds, setEditAssignedStoreIds] = useState<string[]>([])
-  const [editRole, setEditRole] = useState<AccessRole>('employee')
-  const [editPin, setEditPin] = useState('')
-  const [createOpen, setCreateOpen] = useState(false)
+  const [message, setMessage] = useState('')
 
-  const canManageAccess = accessRole === 'admin' || accessRole === 'district_manager' || accessRole === 'manager'
-  const canCreateAccess = accessRole === 'admin' || accessRole === 'district_manager'
-  const canAdministerAccess = accessRole === 'admin' || accessRole === 'district_manager'
-  const visibleCodes = accessRole === 'admin'
-    ? codes
-    : codes.filter((code) => (
-      (code.assigned_store_ids?.map(normalizeStoreId).includes(normalizeStoreId(storeId)) || normalizeStoreId(code.store_id) === normalizeStoreId(storeId))
-      && (accessRole !== 'manager' || code.role === 'manager' || code.role === 'employee' || code.role === 'display')
-    ))
+  const canAdd = accessRole === 'admin' || accessRole === 'district_manager'
+  const canManage = canAdd || accessRole === 'manager'
 
-  const isValidLoginCode = (value: string) => /^[A-Z0-9_-]{2,20}$/i.test(value.trim())
-
-  const loadCodes = async () => {
-    setLoading(true)
-    setError('')
+  const loadUsers = useCallback(async () => {
     try {
-      setCodes(await dbGetAccessCodes())
+      setUsers(await dbGetAccessCodes())
+      setError('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load access codes')
-    } finally {
-      setLoading(false)
+      setError(err instanceof Error ? err.message : 'Could not load users')
     }
-  }
-
-  const loadStores = async () => {
-    try {
-      setStores((await dbGetStores()).filter((store) => normalizeStoreId(store.store_id) !== 'main'))
-    } catch {
-      setStores([])
-    }
-  }
+  }, [])
 
   useEffect(() => {
-    if (canManageAccess) {
-      loadCodes()
-      if (canCreateAccess) loadStores()
-    }
-  }, [canManageAccess, canCreateAccess])
+    if (!canManage) return
+    void loadUsers()
+    if (!canAdd) return
+    dbGetStores()
+      .then((rows) => setStores(rows
+        .map((row) => normalizeStoreId(row.store_id))
+        .filter((id) => id && id !== 'main')
+        .map((id) => ({ id, name: storeName(id) }))
+        .sort((a, b) => a.name.localeCompare(b.name))))
+      .catch(() => setStores([]))
+  }, [canAdd, canManage, loadUsers])
 
-  const toggleAssignedStore = (id: string, editing = false) => {
-    const normalized = normalizeStoreId(id)
-    const setter = editing ? setEditAssignedStoreIds : setAssignedStoreIds
-    setter((current) => current.includes(normalized) ? current.filter((store) => store !== normalized) : [...current, normalized])
+  const visible = useMemo(() => {
+    const here = normalizeStoreId(storeId)
+    return (users ?? []).filter((user) => accessRole === 'admin' || (
+      (user.assigned_store_ids?.includes(here) || user.store_id === here)
+      && (accessRole !== 'manager' || !seesEveryStore(user.role))
+    ))
+  }, [accessRole, storeId, users])
+  const groups = useMemo(() => groupUsers(visible, query, storeName), [query, visible])
+
+  if (!canManage || !accessRole) {
+    return <Panel title="Users"><p className="text-sm text-[var(--text-secondary)]">Managers and above can see users.</p></Panel>
   }
 
-  const createCode = async () => {
-    const cleanDealer = normalizeAccessCode(dealer)
-    const cleanPin = pin.trim()
-    const cleanAssignments = Array.from(new Set((canCreateAccess ? assignedStoreIds : [storeId]).map(normalizeStoreId).filter(Boolean)))
-    const targetStore = accessRole === 'admin' ? normalizeStoreId(newStoreId || cleanAssignments[0] || '') : normalizeStoreId(storeId)
-    if (!isValidLoginCode(cleanDealer)) {
-      setError('Login must be 2 to 20 letters or numbers.')
-      return
-    }
-    if (!/^\d{4}$/.test(cleanPin)) {
-      setError('PIN must be 4 digits.')
-      return
-    }
-    if (!targetStore) {
-      setError('Store ID / SAP is required.')
-      return
-    }
-    if (cleanAssignments.length === 0) {
-      setError('Assign at least one store.')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-    try {
-      await dbSaveAccessCode(null, {
-        dealer_code: cleanDealer,
-        store_id: targetStore,
-        pin: cleanPin,
-        role,
-        label: label.trim() || `${accessRoleLabel(role)} access`,
-        assigned_store_ids: cleanAssignments,
-      })
-      setDealer('')
-      setPin('')
-      setLabel('')
-      setAssignedStoreIds(storeId && storeId !== 'main' ? [storeId] : [])
-      await loadCodes()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create access code')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const toggleCode = async (code: StoreAccessCode) => {
-    setLoading(true)
-    setError('')
-    try {
-      await dbSaveAccessCode(code.id, { is_active: !code.is_active })
-      await loadCodes()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update access code')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const deleteCode = async (code: StoreAccessCode) => {
-    if (accessRole !== 'admin' && normalizeStoreId(code.store_id) !== normalizeStoreId(storeId)) {
-      setError('Managers can only delete access for their current store.')
-      return
-    }
-    if (!window.confirm(`Delete access for ${code.label || code.dealer_code}? This cannot be undone.`)) return
-
-    setLoading(true)
-    setError('')
-    try {
-      await dbDeleteAccessCode(code.id)
-      await loadCodes()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete access code')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const resetOnboarding = async (code: StoreAccessCode) => {
-    setLoading(true)
-    setError('')
-    try {
-      await dbSaveAccessCode(code.id, { reset_onboarding: true })
-      await loadCodes()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not reset onboarding')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const startEditCode = (code: StoreAccessCode) => {
-    setEditingId(code.id)
-    setEditDealer(code.dealer_code)
-    setEditLabel(code.label ?? '')
-    setEditStoreId(normalizeStoreId(code.store_id))
-    setEditAssignedStoreIds(code.assigned_store_ids?.length ? code.assigned_store_ids.map(normalizeStoreId) : [normalizeStoreId(code.store_id)])
-    setEditRole(code.role)
-    setEditPin('')
-    setError('')
-  }
-
-  const cancelEditCode = () => {
-    setEditingId(null)
-    setEditDealer('')
-    setEditLabel('')
-    setEditStoreId('')
-    setEditAssignedStoreIds([])
-    setEditRole('employee')
-    setEditPin('')
-  }
-
-  const saveEditCode = async (code: StoreAccessCode) => {
-    const cleanDealer = normalizeAccessCode(editDealer)
-    const cleanAssignments = Array.from(new Set(editAssignedStoreIds.map(normalizeStoreId).filter(Boolean)))
-    const targetStore = accessRole === 'admin' ? normalizeStoreId(editStoreId || cleanAssignments[0] || '') : normalizeStoreId(storeId)
-    if (!isValidLoginCode(cleanDealer)) {
-      setError('Login must be 2 to 20 letters or numbers.')
-      return
-    }
-    if (!editLabel.trim()) {
-      setError('Name / label is required.')
-      return
-    }
-    if (!targetStore) {
-      setError('Store ID / SAP is required.')
-      return
-    }
-    if (canAdministerAccess && cleanAssignments.length === 0) {
-      setError('Assign at least one store.')
-      return
-    }
-    if (editPin && !/^\d{4}$/.test(editPin.trim())) {
-      setError('New PIN must be 4 digits.')
-      return
-    }
-    if (accessRole !== 'admin' && normalizeStoreId(code.store_id) !== normalizeStoreId(storeId)) {
-      setError('Managers can only edit access for their current store.')
-      return
-    }
-
-    setLoading(true)
-    setError('')
-    try {
-      await dbSaveAccessCode(code.id, {
-        ...(accessRole === 'admin' ? { dealer_code: cleanDealer } : {}),
-        label: editLabel.trim(),
-        store_id: targetStore,
-        role: accessRole === 'admin'
-          ? editRole
-          : accessRole === 'district_manager'
-            ? (editRole === 'admin' || editRole === 'district_manager') ? 'manager' : editRole
-            : code.role,
-        ...(editPin ? { pin: editPin.trim() } : {}),
-        ...(canAdministerAccess ? { assigned_store_ids: cleanAssignments } : {}),
-      })
-      cancelEditCode()
-      await loadCodes()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update access code')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (!canManageAccess) {
-    return (
-      <Section icon={<KeyRound size={14} />} title="Access">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-5 text-sm text-[var(--text-secondary)]">
-            Access management is available to manager sessions and up.
-        </div>
-      </Section>
-    )
-  }
+  const open = (user: StoreAccessCode | 'new') => { setMessage(''); setEditing(user) }
 
   return (
-    <Section icon={<KeyRound size={14} />} title="Access">
-      <div className="access-admin-section space-y-4">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-3">
-          <p className="text-sm font-semibold text-[var(--text)]">Current Session</p>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            {accessLabel || 'Access user'} · Login {dealerCode || 'n/a'} · Role {accessRoleLabel(accessRole)} · Store {storeId || 'none'}
-          </p>
-          <p className="text-2xs text-[var(--text-tertiary)] mt-1">
-            Store Access: Dashboard, Schedule, Performance, Weather settings, and Scheduling settings · Manager: assigned store operations · District Manager: district store operations · Admin: all stores and access management
-          </p>
-        </div>
-
-        {canCreateAccess && (
-          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-4 py-4 space-y-3">
-            <button
-              type="button"
-              onClick={() => setCreateOpen((open) => !open)}
-              className="flex w-full items-center justify-between gap-3 text-left"
-            >
-              <p className="text-xs font-semibold text-[var(--text)]">Create Access Code</p>
-              <ChevronDown size={15} className={`text-[var(--text-tertiary)] transition-transform ${createOpen ? 'rotate-180' : ''}`} />
-            </button>
-            {createOpen && (
-              <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                  <Input label="Login / Store ID" autoCapitalize="characters" maxLength={20} value={dealer} onChange={(e) => setDealer(normalizeAccessCode(e.target.value))} placeholder="693D" />
-                  <Input label="PIN" type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="4 digits" />
-                  <Input label="Store ID / SAP" value={accessRole === 'admin' ? newStoreId : storeId} onChange={(e) => setNewStoreId(normalizeStoreId(e.target.value))} disabled={accessRole !== 'admin'} placeholder="697D or main" />
-                  <Select label="Role" value={role} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setRole(e.target.value as AccessRole)}>
-                    {accessRole === 'admin' && <option value="admin">Admin</option>}
-                    {accessRole === 'admin' && <option value="district_manager">District Manager</option>}
-                    <option value="manager">Manager</option>
-                    <option value="employee">Store Access</option>
-                    <option value="display">Display</option>
-                  </Select>
-                  <Input label="Label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Manager name" />
-                </div>
-                <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
-                  <p className="text-xs font-medium text-[var(--text)]">Assigned Stores</p>
-                  <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {stores.map((store) => {
-                      const id = normalizeStoreId(store.store_id)
-                      const checked = assignedStoreIds.includes(id)
-                      return (
-                        <label key={id} className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-2 text-xs text-[var(--text-secondary)]">
-                          <input
-                            type="checkbox"
-                            className="accent-[var(--accent)]"
-                            checked={checked}
-                            onChange={() => toggleAssignedStore(id)}
-                          />
-                          <span className="min-w-0 truncate">{store.company_name || id} ({id})</span>
-                        </label>
-                      )
-                    })}
-                    {stores.length === 0 && (
-                      <p className="text-xs text-[var(--text-tertiary)]">No configured stores loaded.</p>
-                    )}
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <Button size="sm" icon={<Plus size={12} />} loading={loading} onClick={createCode}>
-                    Add Access
-                  </Button>
-                </div>
-              </>
+    <>
+      <div className="space-y-4">
+        <div className="flex min-h-10 items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold text-[var(--text)]">Users</h2>
+            {users && (
+              <p className="text-sm text-[var(--text-secondary)]">
+                {visible.length} {visible.length === 1 ? 'login' : 'logins'}{accessRole === 'admin' ? '' : ` for ${storeName(storeId)}`}
+              </p>
             )}
           </div>
-        )}
-
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-2)] divide-y divide-[var(--border)] overflow-hidden">
-          {visibleCodes.map((code) => {
-            const isEditing = editingId === code.id
-            return (
-              <div key={code.id} className="px-4 py-3">
-                {isEditing ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                      <Input label="Login / Username" autoCapitalize="characters" maxLength={20} value={accessRole === 'admin' ? editDealer : code.dealer_code} onChange={(e) => setEditDealer(normalizeAccessCode(e.target.value))} disabled={accessRole !== 'admin'} placeholder="693D" />
-                      <Input label="Name" value={editLabel} onChange={(e) => setEditLabel(e.target.value)} placeholder="User name" />
-                      <Input label="Store ID / SAP" value={accessRole === 'admin' ? editStoreId : storeId} onChange={(e) => setEditStoreId(normalizeStoreId(e.target.value))} disabled={accessRole !== 'admin'} placeholder="697D or main" />
-                      <Select label="Role" value={editRole} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEditRole(e.target.value as AccessRole)} disabled={!canAdministerAccess}>
-                        {accessRole === 'admin' && <option value="admin">Admin</option>}
-                        {accessRole === 'admin' && <option value="district_manager">District Manager</option>}
-                        <option value="manager">Manager</option>
-                        <option value="employee">Store Access</option>
-                        <option value="display">Display</option>
-                      </Select>
-                      <Input label="New PIN" type="password" inputMode="numeric" maxLength={4} value={editPin} onChange={(e) => setEditPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="Keep current" />
-                    </div>
-                    {canAdministerAccess && (
-                      <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-3">
-                        <p className="text-xs font-medium text-[var(--text)]">Assigned Stores</p>
-                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                          {stores.map((store) => {
-                            const id = normalizeStoreId(store.store_id)
-                            const checked = editAssignedStoreIds.includes(id)
-                            return (
-                              <label key={id} className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-2 text-xs text-[var(--text-secondary)]">
-                                <input
-                                  type="checkbox"
-                                  className="accent-[var(--accent)]"
-                                  checked={checked}
-                                  onChange={() => toggleAssignedStore(id, true)}
-                                />
-                                <span className="min-w-0 truncate">{store.company_name || id} ({id})</span>
-                              </label>
-                            )
-                          })}
-                          {stores.length === 0 && (
-                            <p className="text-xs text-[var(--text-tertiary)]">No configured stores loaded.</p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="ghost" onClick={cancelEditCode}>Cancel</Button>
-                      <Button size="sm" icon={<Check size={12} />} loading={loading} onClick={() => saveEditCode(code)}>Save User</Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--text)] truncate">{code.label || 'Access code'}</p>
-                      <p className="text-xs text-[var(--text-tertiary)]">
-                        Login {code.dealer_code} · {code.store_id} · {accessRoleLabel(code.role)}
-                        {code.last_used_at ? ` · Last used ${new Date(code.last_used_at).toLocaleDateString()}` : ''}
-                        {code.onboarded_at ? ` · Intro completed ${new Date(code.onboarded_at).toLocaleDateString()}` : ' · Intro pending'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      {canAdministerAccess && code.onboarded_at && (
-                        <Button size="sm" variant="ghost" onClick={() => resetOnboarding(code)}>
-                          Reset Intro
-                        </Button>
-                      )}
-                      <Button size="sm" variant="ghost" icon={<Edit2 size={12} />} onClick={() => startEditCode(code)}>
-                        Edit
-                      </Button>
-                      {canAdministerAccess && (
-                        <>
-                          <Button size="sm" variant={code.is_active ? 'ghost' : 'accent'} icon={<Power size={12} />} onClick={() => toggleCode(code)}>
-                            {code.is_active ? 'Disable' : 'Enable'}
-                          </Button>
-                          <Button size="sm" variant="danger" icon={<Trash2 size={12} />} onClick={() => deleteCode(code)}>
-                            Delete
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )
-          })}
-
-          {visibleCodes.length === 0 && (
-            <p className="px-4 py-6 text-center text-xs text-[var(--text-tertiary)]">No access codes found.</p>
-          )}
+          {canAdd && <Button variant="primary" className="min-h-11 shrink-0 sm:min-h-0" icon={<Plus size={16} />} onClick={() => open('new')}>Add user</Button>}
         </div>
 
-        {error && <p className="text-xs text-[var(--status-danger-text)]">{error}</p>}
+        {visible.length > 5 && (
+          <Input aria-label="Search users" type="search" icon={<Search size={16} />} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Name, login or store" />
+        )}
+        {message && <InlineNotice tone="success">{message}</InlineNotice>}
+        {error && <InlineNotice tone="danger" action={<Button size="sm" onClick={() => void loadUsers()}>Try again</Button>}>{error}</InlineNotice>}
+        {!users && !error && <ModuleSkeleton rows={5} />}
+        {users && groups.length === 0 && (
+          <EmptyState compact icon={<Users size={20} />} title={query ? 'No users match' : 'No users here yet'} description={query ? 'Try a name, login or store number.' : 'Logins for this store show up here.'} />
+        )}
+
+        {groups.map((group) => (
+          <section key={group.role} aria-label={group.plural}>
+            <h3 className="mb-1.5 px-1 text-sm font-semibold text-[var(--text-secondary)]">{group.plural} <span className="font-normal tabular-nums">{group.users.length}</span></h3>
+            <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+              {group.users.map((user) => (
+                <li key={user.id}>
+                  <button type="button" onClick={() => open(user)} className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-[var(--reveal-bg)]">
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className={cn('truncate text-base font-semibold sm:text-sm', user.is_active ? 'text-[var(--text)]' : 'text-[var(--text-secondary)]')}>{user.label || user.dealer_code}</span>
+                        {user.id === accessId && <Badge tone="accent" size="xs">You</Badge>}
+                        {!user.is_active && <Badge tone="neutral" size="xs">Off</Badge>}
+                      </span>
+                      <span className="block truncate text-sm text-[var(--text-secondary)] sm:text-xs">{user.dealer_code}, {storesLabel(user)}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-[var(--text-secondary)]"><span className="sr-only">Last used: </span>{lastUsedLabel(user.last_used_at)}</span>
+                    <ChevronRight size={16} className="shrink-0 text-[var(--text-tertiary)]" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
-    </Section>
+
+      {editing && (
+        <UserEditor
+          key={editing === 'new' ? 'new' : editing.id}
+          user={editing === 'new' ? null : editing}
+          isSelf={editing !== 'new' && editing.id === accessId}
+          viewerRole={accessRole}
+          viewerStoreId={storeId}
+          stores={stores}
+          storeName={storeName}
+          onClose={() => setEditing(null)}
+          onChanged={(text) => { setEditing(null); setMessage(text); void loadUsers() }}
+        />
+      )}
+    </>
   )
 }

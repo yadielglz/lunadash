@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Clock, Store, Megaphone, Check, Trash2, Plus, Edit2, Info, RefreshCw, Moon, Sun, Cloud, KeyRound, Tv2, FileText, Printer, MonitorCheck, Search, Camera
 } from 'lucide-react'
@@ -1454,7 +1454,7 @@ const SECTIONS = [
   { id: 'configuredStores', label: 'Configured Stores', icon: <Store size={14} /> },
   { id: 'reports',       label: 'Reports',        icon: <FileText size={14} /> },
   { id: 'announcements', label: 'Announcements',  icon: <Megaphone size={14} /> },
-  { id: 'access',        label: 'Access',         icon: <KeyRound size={14} /> },
+  { id: 'access',        label: 'Users',          icon: <KeyRound size={14} /> },
   { id: 'sync',          label: 'Sync Status',    icon: <Cloud size={14} /> },
   { id: 'about',         label: 'About',          icon: <Info size={14} /> },
 ] as const
@@ -1473,7 +1473,7 @@ const SECTION_SEARCH_TERMS: Record<SectionId, string> = {
   configuredStores: 'stores database configured delete sync',
   reports: 'reports print goals commission',
   announcements: 'announcements messages alerts display urgent',
-  access: 'access login roles pin codes permissions',
+  access: 'users access login roles pin codes permissions',
   sync: 'sync database supabase cloud status schema',
   about: 'about version build support update notes',
 }
@@ -1513,6 +1513,11 @@ export function SettingsPage() {
   }, [active, fallbackSection, requestedSection, visibleSections])
 
   const activeSection = visibleSections.some((section) => section.id === active) ? active : fallbackSection
+  const navRef = useRef<HTMLElement>(null)
+  // On a phone the tabs scroll sideways, so bring the open one into view.
+  useEffect(() => {
+    navRef.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' })
+  }, [activeSection])
   const searchedSections = useMemo(() => {
     const query = sectionQuery.trim().toLowerCase()
     if (!query) return visibleSections
@@ -1543,7 +1548,7 @@ export function SettingsPage() {
       />
       <div className="settings-workspace flex min-h-0 flex-1 flex-col overflow-hidden sm:flex-row">
       {/* Sidebar */}
-      <nav aria-label="Settings sections" className="settings-section-nav control-strip shrink-0 !gap-1 px-4 pb-3 sm:w-60 sm:flex-col sm:!items-stretch sm:overflow-y-auto sm:pl-5 sm:pr-3 lg:pl-7">
+      <nav ref={navRef} aria-label="Settings sections" className="settings-section-nav control-strip shrink-0 !gap-1 px-4 pb-3 sm:w-60 sm:flex-col sm:!items-stretch sm:overflow-y-auto sm:pl-5 sm:pr-3 lg:pl-7">
         <div className="mb-2 hidden sm:block">
           <Input
             aria-label="Search settings"

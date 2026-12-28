@@ -76,7 +76,7 @@ export const SETTINGS_SHORTCUTS = [
   { section: 'display', label: 'Store display timing', helper: 'Settings', keywords: 'screen kiosk slides interval' },
   { section: 'remote', label: 'Kiosk approvals', helper: 'Settings', keywords: 'remote kiosk approve refresh' },
   { section: 'announcements', label: 'Announcements', helper: 'Settings', keywords: 'messages news alerts' },
-  { section: 'access', label: 'Logins and PINs', helper: 'Settings', keywords: 'login access roles pin' },
+  { section: 'access', label: 'Users and PINs', helper: 'Settings', keywords: 'user login access roles pin' },
   { section: 'sync', label: 'Sync status', helper: 'Settings', keywords: 'supabase database sheet' },
   { section: 'about', label: 'About LunaDash', helper: 'Settings', keywords: 'version build support update' },
 ] as const
