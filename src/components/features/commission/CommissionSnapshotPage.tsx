@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CalendarDays,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -13,13 +14,18 @@ import {
 import { Button } from '../../ui/Button'
 import { Input, Select, Textarea } from '../../ui/Input'
 import { Modal } from '../../ui/Modal'
-import { EmptyState, ModuleHeader, SegmentedControl } from '../../ui/ModulePrimitives'
+import { EmptyState, InlineNotice, ModuleHeader, SegmentedControl } from '../../ui/ModulePrimitives'
 import { useCommissionSnapshotStore, type CommissionSnapshot } from '../../../store/commissionSnapshotStore'
 import { useUiStore } from '../../../store/uiStore'
 import { useActiveEmployees, type Employee } from '../../../store/scheduleStore'
 import { normalizeStoreId } from '../../../lib/storeIds'
 import { cn } from '../../../lib/utils'
 import { dbGetCommissionSnapshots } from '../../../lib/supabase'
+import { getDealerInfo } from '../../../lib/dealers'
+import { latestCommissionBoard } from '../../../lib/commissionImage'
+import { renderImage, type ShareImage } from '../../../lib/shareImage'
+import { ImagePreview } from '../../shared/ImagePreview'
+import { CommissionSheet, LETTER_PIXEL_RATIO } from './CommissionSheet'
 
 const todayKey = () => {
   const now = new Date()
@@ -735,6 +741,10 @@ export function CommissionSnapshotPage() {
   const [goalDraft, setGoalDraft] = useState<StoreGoalDefaults>(() => readStoreGoalDefaults(storeId))
   const [goalModalOpen, setGoalModalOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const sheetRef = useRef<HTMLDivElement | null>(null)
+  const [capturing, setCapturing] = useState(false)
+  const [captureImage, setCaptureImage] = useState<ShareImage | null>(null)
+  const [captureError, setCaptureError] = useState('')
   const latestSeenUpdateRef = useRef('')
   const savedFieldTimerRef = useRef<number | null>(null)
   const canEdit = accessRole === 'admin' || accessRole === 'district_manager'
@@ -966,6 +976,23 @@ export function CommissionSnapshotPage() {
     updateRow(snapshot, { [field]: parseMetric(value) } as Partial<CommissionSnapshot>, savedId)
   }
 
+  // Always the newest board, whichever date is on screen.
+  const latestBoard = useMemo(() => latestCommissionBoard(storeSnapshots, todayKey()), [storeSnapshots])
+  const dealer = getDealerInfo(normalizedStoreId)
+
+  const captureLatest = async () => {
+    if (!sheetRef.current || !latestBoard || capturing) return
+    setCapturing(true)
+    setCaptureError('')
+    try {
+      setCaptureImage(await renderImage(sheetRef.current, `${normalizedStoreId}-commissions-${latestBoard.date}.png`, LETTER_PIXEL_RATIO))
+    } catch {
+      setCaptureError('Could not create the commission image. Try again.')
+    } finally {
+      setCapturing(false)
+    }
+  }
+
   const refreshSnapshots = async () => {
     setRefreshing(true)
     try {
@@ -1053,6 +1080,9 @@ export function CommissionSnapshotPage() {
               <Button variant="secondary" icon={<RefreshCw size={15} />} loading={refreshing} onClick={refreshSnapshots}>
                 Refresh
               </Button>
+              <Button variant="secondary" icon={<Camera size={15} />} loading={capturing} onClick={captureLatest} disabled={!latestBoard}>
+                Capture
+              </Button>
               {canEdit && (
                 <>
                 <Button variant="accent" icon={<Target size={15} />} onClick={openGoalModal}>
@@ -1071,7 +1101,23 @@ export function CommissionSnapshotPage() {
         }
       />
 
+      {latestBoard && (
+        <CommissionSheet
+          ref={sheetRef}
+          rows={latestBoard.rows}
+          date={latestBoard.date}
+          store={[dealer?.nickname, dealer?.location, normalizedStoreId].filter(Boolean).join(', ')}
+        />
+      )}
+      <ImagePreview
+        image={captureImage}
+        title={latestBoard ? `Commissions, ${formatDateLabel(latestBoard.date)}` : 'Commissions'}
+        letterLandscape
+        onClose={() => setCaptureImage(null)}
+      />
+
       <div className="performance-content flex-1 overflow-y-auto px-4 pb-8 sm:px-5 lg:px-7">
+        {captureError && <InlineNotice tone="danger" title="Commission image">{captureError}</InlineNotice>}
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <SegmentedControl
             label="Store totals"

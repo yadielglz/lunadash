@@ -22,8 +22,9 @@ import {
 import { dealerInfoForRow } from '../../../lib/dealers'
 import { copyDistrictEodToClipboard, copyEodToClipboard, districtEodCopyContent, eodCopyContent } from '../../../lib/eodCopy'
 import { fetchDashboardPerformanceData } from '../../../lib/dashboardSales'
-import { renderEodImage, type EodImage } from '../../../lib/eodImage'
-import { DistrictEodSheet, EodImagePreview, StoreEodSheet } from './EodImages'
+import { renderImage, type ShareImage } from '../../../lib/shareImage'
+import { ImagePreview } from '../../shared/ImagePreview'
+import { DistrictEodSheet, StoreEodSheet } from './EodImages'
 import { useEodSettingsStore } from '../../../store/eodSettingsStore'
 
 type SortKey = 'overallScore' | 'goalGapScore' | 'netRevenue' | 'netRevenuePct' | 'accessoryRevenue' | 'accessoryPct' | 'totalPp' | 'ppPct' | 'traffic'
@@ -264,7 +265,7 @@ function StoreDetailDrawer({
   const captureRef = useRef<HTMLDivElement | null>(null)
   const copyFormat = useEodSettingsStore((state) => state.copyFormat)
   const [capturing, setCapturing] = useState(false)
-  const [capturePreview, setCapturePreview] = useState<EodImage | null>(null)
+  const [capturePreview, setCapturePreview] = useState<ShareImage | null>(null)
   const [captureError, setCaptureError] = useState('')
   const [copyPreview, setCopyPreview] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
@@ -321,7 +322,7 @@ function StoreDetailDrawer({
     setCaptureError('')
     try {
       const fileName = `${row.storeCode}-${captureTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`
-      setCapturePreview(await renderEodImage(captureRef.current, fileName))
+      setCapturePreview(await renderImage(captureRef.current, fileName))
     } catch {
       setCaptureError('Could not create the store image. Try again.')
     } finally {
@@ -472,7 +473,7 @@ function StoreDetailDrawer({
           </>
         )}
       </aside>
-      <EodImagePreview image={row ? capturePreview : null} title={captureTitle} onClose={() => setCapturePreview(null)} />
+      <ImagePreview image={row ? capturePreview : null} title={captureTitle} onClose={() => setCapturePreview(null)} />
       <Modal open={Boolean(row && copyPreview)} title="Copy store EOD" subtitle="Select and copy the report below." onClose={() => setCopyPreview('')}>
         <Textarea aria-label="Store EOD report" readOnly value={copyPreview} rows={10} className="text-[16px]" />
       </Modal>
@@ -498,7 +499,7 @@ export function PerformancePage() {
   const [previousRanks, setPreviousRanks] = useState(() => readStoredRankSnapshot())
   const [selectedStore, setSelectedStore] = useState<RankedRow | null>(null)
   const [districtCapturing, setDistrictCapturing] = useState(false)
-  const [districtImage, setDistrictImage] = useState<EodImage | null>(null)
+  const [districtImage, setDistrictImage] = useState<ShareImage | null>(null)
   const [districtImageError, setDistrictImageError] = useState('')
   const [districtCopyPreview, setDistrictCopyPreview] = useState('')
   const [districtCopyState, setDistrictCopyState] = useState<'idle' | 'copied' | 'error'>('idle')
@@ -718,7 +719,7 @@ export function PerformancePage() {
     setDistrictCapturing(true)
     setDistrictImageError('')
     try {
-      setDistrictImage(await renderEodImage(districtCaptureRef.current, 'district-eod.png'))
+      setDistrictImage(await renderImage(districtCaptureRef.current, 'district-eod.png'))
     } catch {
       setDistrictImageError('Could not create the district image. Try again.')
     } finally {
@@ -1042,7 +1043,7 @@ export function PerformancePage() {
           >
             <Textarea aria-label="District EOD report" readOnly value={districtCopyPreview} rows={10} className="text-[16px]" />
           </Modal>
-          <EodImagePreview image={districtImage} title="District EOD" onClose={() => setDistrictImage(null)} />
+          <ImagePreview image={districtImage} title="District EOD" onClose={() => setDistrictImage(null)} />
         </>,
         document.body,
       )}
