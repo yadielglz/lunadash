@@ -13,6 +13,8 @@ export type VoicePlan = {
   active: boolean
   notes?: string[]
   addALineMrc?: number
+  /** No longer sold as a new plan, but existing accounts can still add lines. */
+  addALineOnly?: boolean
 }
 
 export type VoicePlanPricingVersion = {
@@ -28,6 +30,12 @@ export const VOICE_PLAN_CATEGORY_LABELS: Record<VoicePlanCategory, string> = {
   '55-plus': '55+',
   'military-first-responder': 'Military & First Responders',
 }
+
+const ADD_A_LINE_ONLY = new Set([
+  'experience-more', 'experience-beyond',
+  'experience-more-55-plus', 'experience-beyond-55-plus',
+  'experience-more-military-savings', 'experience-beyond-military-savings',
+])
 
 function plan(
   id: string,
@@ -49,6 +57,7 @@ function plan(
     active: true,
     notes,
     addALineMrc,
+    addALineOnly: ADD_A_LINE_ONLY.has(id),
   }
 }
 
@@ -90,8 +99,13 @@ export function getVoicePlanById(planId: string): VoicePlan {
   return found
 }
 
-export function getAvailablePlans(category: VoicePlanCategory): VoicePlan[] {
-  return VOICE_PLANS.filter((item) => item.active && item.category === category)
+/** Pass the plan already on a saved sale so editing an older sale still shows it. */
+export function getAvailablePlans(category: VoicePlanCategory, saleType: string, savedPlanId?: string): VoicePlan[] {
+  return VOICE_PLANS.filter((item) => (
+    item.active
+    && item.category === category
+    && (saleType === 'add-a-line' || !item.addALineOnly || item.id === savedPlanId)
+  ))
 }
 
 export function getSupportedLineCounts(planId: string): number[] {

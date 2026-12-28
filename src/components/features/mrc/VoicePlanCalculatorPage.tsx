@@ -46,6 +46,7 @@ export function VoicePlanCalculatorPage() {
 
   const changeSaleType = (next: 'new-account' | 'add-a-line') => {
     setSaleType(next)
+    if (next === 'new-account' && selectedPlan?.addALineOnly) setPlanId('')
     setLineCount('')
     setError('')
   }
@@ -115,7 +116,7 @@ export function VoicePlanCalculatorPage() {
               <option value="">Select a plan</option>
               {VOICE_PLAN_CATEGORIES.map((category) => (
                 <optgroup key={category} label={VOICE_PLAN_CATEGORY_LABELS[category]}>
-                  {getAvailablePlans(category).map((item) => <option key={item.id} value={item.id} disabled={saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{saleType === 'add-a-line' && item.addALineMrc === undefined ? ' (no add-a-line rate)' : ''}</option>)}
+                  {getAvailablePlans(category, saleType).map((item) => <option key={item.id} value={item.id} disabled={saleType === 'add-a-line' && item.addALineMrc === undefined}>{item.name}{saleType === 'add-a-line' && item.addALineMrc === undefined ? ' (no add-a-line rate)' : ''}</option>)}
                 </optgroup>
               ))}
             </Select>

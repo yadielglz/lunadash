@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { calculateAddALineResult, calculateAddALinesByQuantity, calculateNetRevenue, calculateVoicePlanResult, getVoicePlanMrc } from './voicePlanCalculations'
-import { VOICE_PLANS } from './voicePlans'
+import { getAvailablePlans, VOICE_PLAN_CATEGORIES, VOICE_PLANS } from './voicePlans'
 import { calculateNRSummary, hasDuplicateSubmission, normalizeNRTrackingEntry, type NRTrackingEntry } from './nrTracking'
 import { calculateRecurringProductResult, RECURRING_PRODUCT_PLANS } from './recurringProducts'
 
@@ -77,6 +77,13 @@ describe('voice plan pricing', () => {
       ['t-mix-saver-55-plus', 2, 60], ['t-mix-standard-55-plus', 2, 75], ['t-mix-more-55-plus', 2, 120], ['t-mix-loaded-55-plus', 2, 150],
     ]
     for (const [planId, lines, withAutoPay] of advertised) expect(getVoicePlanMrc(planId, lines) - lines * 10).toBe(withAutoPay)
+  })
+
+  it('offers Experience plans for add-a-line only', () => {
+    const offered = (saleType: string) => VOICE_PLAN_CATEGORIES.flatMap((category) => getAvailablePlans(category, saleType)).filter((plan) => plan.name.startsWith('Experience'))
+    expect(offered('new-account')).toEqual([])
+    expect(offered('add-a-line')).toHaveLength(6)
+    expect(getAvailablePlans('consumer', 'new-account', 'experience-more').some((plan) => plan.id === 'experience-more')).toBe(true)
   })
 
   it('uses the official Essentials AAL rate', () => {

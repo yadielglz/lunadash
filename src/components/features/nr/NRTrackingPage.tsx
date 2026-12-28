@@ -132,14 +132,21 @@ export function NRTrackingPage() {
     })
   }, [filteredEntries])
 
-  const availableDraftPlans = draft?.productCategory === 'voice' ? getAvailablePlans(draft.category) : []
+  const savedDraftEntry = draft ? entries.find((entry) => entry.id === draft.id) : undefined
+  const availableDraftPlans = draft?.productCategory === 'voice'
+    ? getAvailablePlans(draft.category, draft.saleType, savedDraftEntry?.saleType === 'new-account' ? savedDraftEntry.planId : undefined)
+    : []
   const availableDraftLines = draft?.productCategory === 'voice' && draft.planId ? getSupportedLineCounts(draft.planId) : []
   const selectedDraftPlan = draft?.productCategory === 'voice' && draft.planId ? getVoicePlanById(draft.planId) : null
   const draftNr = draft?.mrc ? calculateNetRevenue(Number(draft.mrc)) : 0
 
   const changeDraftCategory = (category: VoicePlanCategory) => setDraft((current) => current ? { ...current, category, planId: '', lineCount: '', mrc: '' } : null)
   const changeDraftPlan = (planId: string) => setDraft((current) => current ? { ...current, planId, lineCount: '', mrc: '' } : null)
-  const changeDraftSaleType = (saleType: 'new-account' | 'add-a-line') => setDraft((current) => current ? { ...current, saleType, lineCount: '', mrc: '' } : null)
+  const changeDraftSaleType = (saleType: 'new-account' | 'add-a-line') => setDraft((current) => {
+    if (!current) return null
+    const keepsPlan = getAvailablePlans(current.category, saleType).some((plan) => plan.id === current.planId)
+    return { ...current, saleType, planId: keepsPlan ? current.planId : '', lineCount: '', mrc: '' }
+  })
   const changeDraftProductCategory = (productCategory: ProductCategory) => setDraft((current) => current ? { ...current, productCategory, saleType: productCategory === 'voice' ? 'new-account' : 'product', category: 'consumer', planId: '', lineCount: '', mrc: '' } : null)
   const changeDraftLines = (lineCount: string) => setDraft((current) => {
     if (!current) return null
